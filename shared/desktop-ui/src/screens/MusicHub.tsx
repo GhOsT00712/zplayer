@@ -1,4 +1,5 @@
-import { useAlbums, useArtists, useHistory, usePlaylists, useSongs } from '@zplayer/library/react';
+import { PAGE_SIZE } from '@zplayer/library';
+import { useLibraryContext, useAlbums, useArtists, useHistory, usePlaylists, useSongs } from '@zplayer/library/react';
 import { DataView, Hub, List, Row, type PivotItem } from '@zplayer/theme';
 import { artOf, artistNames } from '../format';
 import { PIVOT } from '../routes';
@@ -6,8 +7,17 @@ import { Infinite, SongRows, stateOfValue, type Ctx } from './common';
 
 function SongsPane({ ctx }: { ctx: Ctx }) {
   const list = useSongs();
+  const { library } = useLibraryContext();
   return <Infinite list={list} label="songs" empty="like songs in Spotify, or add them to your playlists, to see them here">
-    {songs => <SongRows ctx={ctx} songs={songs} />}
+    {songs => <SongRows ctx={ctx} songs={songs} onPlay={async (song, i) => {
+      // Fetch across the page boundary without making playback depend on scrolling.
+      if (library && !list.done && songs.length - i < PAGE_SIZE) {
+        const page = await library.songs(i);
+        // A background sync may have moved the row since the user selected it.
+        if (page.items[0]?.uri === song.uri) return ctx.engine.playSongs(page.items.map(item => item.uri), 0);
+      }
+      return ctx.engine.playSongs(songs.map(item => item.uri), i);
+    }} />}
   </Infinite>;
 }
 

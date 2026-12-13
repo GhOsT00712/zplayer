@@ -8,6 +8,7 @@
   "permissions": [
     "core:default",
     "core:app:allow-exit",
+    "allow-connect-tv",
     "allow-auth-settings",
     "allow-auth-restore",
     "allow-auth-scopes",

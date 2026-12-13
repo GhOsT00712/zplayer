@@ -51,6 +51,20 @@ export function createConnectEngine(transport: Transport, options: ConnectEngine
     await refresh();
   };
 
+  // A Connect destination can inherit shuffle or repeat-one from a different client.
+  // Start a fresh selection in list order. Resume and transport keys keep user settings.
+  const start = async (play: (id?: string | null) => Promise<void>) => {
+    const id = deviceId();
+    await play(id);
+    await refresh();
+    if (id && state.deviceId && id !== state.deviceId) return;
+    const shuffle = state.shuffle;
+    const single = state.repeat === 'one';
+    if (shuffle) await setShuffleState(transport, false, id);
+    if (single) await setRepeatState(transport, 'off', id);
+    if (shuffle || single) await refresh();
+  };
+
   return {
     capabilities: { volume: true, devices: true, queue: false },
     getState: () =>
@@ -67,8 +81,8 @@ export function createConnectEngine(transport: Transport, options: ConnectEngine
       };
     },
     refresh,
-    playSongs: (uris, index) => command(() => playUris(transport, uris, index, deviceId())),
-    playContext: (contextUri, offsetUri) => command(() => playContextRequest(transport, contextUri, offsetUri, deviceId())),
+    playSongs: (uris, index) => start(id => playUris(transport, uris, index, id)),
+    playContext: (contextUri, offsetUri) => start(id => playContextRequest(transport, contextUri, offsetUri, id)),
     toggle: () => command(() => (state.playing ? pause(transport, deviceId()) : resume(transport, deviceId()))),
     next: () => command(() => skipNext(transport, deviceId())),
     previous: () => command(() => skipPrevious(transport, deviceId())),

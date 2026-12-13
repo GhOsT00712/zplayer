@@ -1,7 +1,7 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { messageOf } from '@zplayer/library';
 import { ActionButton, PlusIcon, Section, TextPage, Wordmark } from '@zplayer/theme';
-import type { Action } from '../routes';
+import type { Action } from '@zplayer/desktop-ui/routes';
 
 export function SignedOutPage({ settings, signIn, reason, reconnect, busy, action, onDiagnostics }: {
   settings: () => Promise<{ clientId: string; redirectUri: string }>;

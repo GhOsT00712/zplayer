@@ -1,0 +1,32 @@
+{
+  "name": "zplayer-tv-frontend",
+  "version": "0.0.1",
+  "private": true,
+  "type": "module",
+  "description": "ZPLAYER TV",
+  "scripts": {
+    "dev": "vite --host 127.0.0.1",
+    "build:app": "tsc --noEmit && vite build --target chrome83 --outDir dist-app",
+    "typecheck": "tsc --noEmit",
+    "test": "node test/remote.mjs"
+  },
+  "dependencies": {
+    "@tauri-apps/api": "^2.12.5",
+    "@zplayer/desktop-ui": "*",
+    "@zplayer/library": "*",
+    "@zplayer/theme": "*",
+    "qrcode.react": "^4.2.0",
+    "react": "^19.2.0",
+    "react-dom": "^19.2.0"
+  },
+  "devDependencies": {
+    "@types/react": "^19.2.0",
+    "@types/react-dom": "^19.2.0",
+    "playwright-core": "^1.66.0",
+    "typescript": "~5.9.3",
+    "vite": "^7.3.0"
+  },
+  "engines": {
+    "node": ">=22.12.0"
+  }
+}

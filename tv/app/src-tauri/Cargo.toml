@@ -1,0 +1,23 @@
+[package]
+name = "zplayer-tv"
+version = "0.3.0"
+edition = "2021"
+description = "ZPLAYER for Android: the Tauri v2 shell around the TV UI"
+
+[lib]
+# The TV shell uses the Tauri Android plugin bridge.
+name = "zplayer_tv_lib"
+crate-type = ["staticlib", "cdylib", "rlib"]
+
+[profile.dev]
+debug = 0
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+reqwest = { version = "0.12", default-features = false, features = ["json", "rustls-tls"] }
+tokio = { version = "1", features = ["time", "sync", "macros"] }
+tauri = { version = "2", features = [] }
+serde_json = "1"
+zplayer-spotify-auth = { path = "../../../shared/spotify-auth" }

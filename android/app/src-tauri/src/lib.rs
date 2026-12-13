@@ -12,6 +12,12 @@ pub fn run() {
     tauri::Builder::default()
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_deep_link::init())
+        .plugin(tauri::plugin::Builder::<tauri::Wry>::new("pair")
+            .setup(|app, api| {
+                #[cfg(target_os = "android")]
+                app.manage(auth::Pairing(api.register_android_plugin("io.zplayer.android", "PairPlugin")?));
+                Ok(())
+            }).build())
         .manage(auth::Android::new())
         .invoke_handler(tauri::generate_handler![
             auth::auth_settings,
@@ -19,6 +25,7 @@ pub fn run() {
             auth::auth_scopes,
             auth::auth_client_id,
             auth::auth_login,
+            auth::connect_tv,
             auth::auth_logout,
             auth::spotify_api,
         ])

@@ -5,7 +5,7 @@ import { Route, Shell } from '@zplayer/theme';
 import { App } from './app/App';
 import { StartingPage } from './app/screens/SignedOutPage';
 import { environment } from './platform/environment';
-import { applyPrefs, loadPrefs } from './platform/usePrefs';
+import { applyPrefs, loadPrefs } from '@zplayer/desktop-ui/usePrefs';
 import { SdkEngine } from './playback/sdkEngine';
 
 // Apply the saved theme before the first paint so the window doesn't flash.

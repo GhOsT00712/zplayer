@@ -1,5 +1,9 @@
 /* App-only bits that the theme doesn't cover. Colours, type and spacing come from theme/tokens.css. */
 
+/* Centre the entire 60px back ring on the header, below the resize edge. */
+.now .back-corner.back-now { top: 10px; }
+.now .now-top { padding-top: 20px; }
+
 /* short error or status message, above the player bar */
 .toast {
   position: fixed;

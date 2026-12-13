@@ -3,17 +3,13 @@ import type { Song } from '@zplayer/library';
 import { useLiked, type InfiniteList, type Value } from '@zplayer/library/react';
 import { DataView, List, LoadingRow, Row, formatTime, type DataState } from '@zplayer/theme';
 import type { PlaybackEngine } from '@zplayer/library';
-import type { SdkEngine, EngineSnapshot } from '../../playback/sdkEngine';
-import type { Environment } from '../../platform/environment';
-import type { usePrefs } from '../../platform/usePrefs';
+import type { usePrefs } from '../usePrefs';
 import { artOf, artistNames, statusOf } from '../format';
 import type { Action, RouteName } from '../routes';
 
 /** Everything a screen needs. Built once per render in App. */
 export interface Ctx {
-  engine: SdkEngine & PlaybackEngine;
-  snapshot: EngineSnapshot;
-  environment: Environment;
+  engine: PlaybackEngine;
   prefs: ReturnType<typeof usePrefs>;
   open: (route: RouteName) => void;
   back: () => void;

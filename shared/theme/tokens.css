@@ -27,7 +27,6 @@
   --font-text: "Segoe UI Variable Text", "Segoe UI", Selawik, system-ui, sans-serif;
   --fs-hub: clamp(150px, min(26vw, 40vh), 380px);
   --fs-pivot: clamp(40px, 4.8vw, 68px);
-  --fs-now-headline: clamp(110px, min(22vw, 30vh), 320px);
   --fs-now-title: clamp(36px, 4.2vw, 60px);
   --fs-row-lg: 34px;
   --fs-row: 24px;
@@ -66,7 +65,6 @@
   :root {
     --fs-hub: clamp(110px, min(26vw, 24vh), 380px);
     --fs-pivot: clamp(30px, min(4.8vw, 6vh), 68px);
-    --fs-now-headline: clamp(90px, min(22vw, 24vh), 320px);
   }
 }
 

@@ -8,6 +8,8 @@ export interface PlaybackState {
   shuffle: boolean;
   repeat: RepeatMode;
   volume?: number;
+  deviceId?: string | null;
+  deviceName?: string;
 }
 
 /** Implemented by sdkEngine (Windows), appRemoteEngine (Android) and connectEngine (both). */

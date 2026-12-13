@@ -2,21 +2,21 @@
    Loaded last so it wins over the per-component :active rules. Hover colours are guarded elsewhere
    with (hover: hover) so a touch tap never leaves a button accent-coloured. */
 :is(.round, .home-back, .ts-dot, .swatch, .row-heart, .tile, .qp-tile, .strip-tile, .pn-art, .next-row, .mini-open,
-    .pivot-header, .home-nav-item, .strip-more, button.now-title, .page-sub button, .text-link, .ts-modes button,
+    .pivot-header, .home-nav-item, .strip-more, button.now-artist, .page-sub button, .text-link, .ts-modes button,
     .choice, .review-chips button, .review-back, .pn-artist, .row, .back-corner, .action .round, .window-controls button) {
   transition-property: color, background-color, border-color, opacity, transform;
   transition-duration: var(--t-release);
   transition-timing-function: var(--ease);
 }
 :is(.round, .home-back, .ts-dot, .swatch, .row-heart, .tile, .qp-tile, .strip-tile, .pn-art, .next-row, .mini-open,
-    .pivot-header, .home-nav-item, .strip-more, button.now-title, .page-sub button, .text-link, .ts-modes button,
+    .pivot-header, .home-nav-item, .strip-more, button.now-artist, .page-sub button, .text-link, .ts-modes button,
     .choice, .review-chips button, .review-back, .pn-artist, .row, .back-corner, .window-controls button):active:not(:disabled),
 .back-corner.is-pressed, .action:active .round {
   transition-duration: var(--t-press);
 }
 :is(.round, .home-back, .ts-dot, .swatch, .row-heart):active:not(:disabled), .action:active .round { transform: scale(.9); }
 :is(.tile, .qp-tile, .strip-tile, .pn-art, .next-row, .mini-open):active:not(:disabled) { transform: scale(.97); }
-:is(.pivot-header, .home-nav-item, .strip-more, button.now-title, .page-sub button, .text-link, .ts-modes button,
+:is(.pivot-header, .home-nav-item, .strip-more, button.now-artist, .page-sub button, .text-link, .ts-modes button,
     .choice, .review-chips button, .review-back, .pn-artist):active:not(:disabled) {
   opacity: .6;
   transform: scale(.98);

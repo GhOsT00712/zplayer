@@ -1,0 +1,116 @@
+html:root {
+  --gutter: 32px;
+  --fs-body: 20px;
+  --fs-meta: 15px;
+  --fs-row: 26px;
+  --fs-hub: 118px;
+  --fs-pivot: 38px;
+  --fs-now-title: 42px;
+  --t-enter: 300ms;
+  --t-pivot: 220ms;
+  --t-title: 350ms;
+  --stagger: 18ms;
+  --t-release: 140ms;
+}
+html, body { overflow: hidden; }
+#root { position: fixed; top: 0; left: 0; width: 1280px; height: 720px; transform-origin: top left; }
+html:root { -webkit-text-size-adjust: 100%; }
+body .mosaic-controls { align-items: center; }
+body .mosaic-copy .seek { flex: none; width: 100%; min-width: 240px; margin-bottom: -10px; }
+body .mosaic.is-idle .seek::-webkit-slider-thumb { opacity: 0; }
+body .mosaic.is-idle .seek:focus { box-shadow: none; background: transparent; }
+body .mosaic-card { max-width: 1000px; }
+.shell { --side: 64px; --header-inset: 20px; padding: 0 var(--side); }
+/* Extend the bar to the screen edges while keeping the controls inside the safe area. */
+.shell .mini { margin-inline: calc(-1 * var(--side)); padding-inline: calc(var(--side) + var(--gutter)); }
+.now { padding: 36px 64px; }
+.now .back-corner { left: 66px; top: 40px; }
+.shell .top-menu { z-index: 3; }
+.home-strip { left: -32px; top: var(--header-inset); width: 14px; height: 52px; }
+.home-top { padding: var(--header-inset) 0 0; gap: 5px; }
+.home-back { width: 24px; height: 24px; }
+.home-back:disabled { opacity: .6; }
+.shell-main .back-corner, .hub-bar:has(.hub-lead:empty:only-child) { display: none; }
+.mosaic .mosaic-hint { color: var(--text); text-shadow: 0 1px 5px #000; }
+.home-top .home-nav { gap: 22px; max-width: 100%; overflow: visible; }
+.home-nav .home-nav-item { font-size: 27px; font-weight: 300; color: var(--text-2); }
+.home-nav .home-nav-item.is-current { color: var(--text); }
+.shell.has-menu .home-panorama { padding: calc(152px - var(--header-inset)) 0 12px; gap: 46px; overflow: visible; }
+.shell-main .home { overflow: visible; }
+.qp-title { font-size: 42px; margin-bottom: 12px; color: var(--text-2); }
+.home .qp-tiles { --qp-cell: 101px; gap: 5px; }
+
+.now-art { width: 214px; }
+.page-head { margin-block: 12px; }
+.text-link { margin-right: 28px; }
+.hub-head { padding-top: 0; }
+.pair {
+  display: flex; align-items: center; justify-content: space-between;
+  padding: 60px 105px; height: 100%; font-size: 26px;
+  background: radial-gradient(ellipse at right bottom, color-mix(in srgb, var(--accent) 16%, transparent), transparent 65%);
+}
+.pair > div { width: 575px; }
+.pair h1 { font: 300 124px/1 var(--font); letter-spacing: -.055em; margin: 12px 0 28px; }
+.pair .t-meta { font-size: 20px; }
+.pair p { color: var(--text-2); }
+.pair strong { color: var(--text); font-weight: 500; }
+.pair button { background: var(--accent); color: var(--on-accent); padding: 10px 28px; margin-top: 16px; }
+.pair figure { text-align: center; margin: 0; }
+.pair figcaption { font-size: 20px; padding-top: 12px; }
+.notice[role="alert"] { position: fixed; bottom: 70px; left: 90px; padding: 14px 24px; background: var(--surface-2); border-left: 6px solid var(--accent); z-index: 50; }
+body button, body input {
+  scroll-margin: 12px;
+  transition: scale .12s ease-out, color .12s ease-out;
+}
+body button:focus, body input:focus {
+  position: relative;
+  z-index: 4;
+  outline: none;
+  scale: 1.025;
+  color: var(--text);
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--text) 38%, transparent),
+              0 0 16px 3px color-mix(in srgb, var(--accent) 21%, transparent);
+}
+body .home-nav-item:focus, body .pivot-header:focus {
+  box-shadow: none;
+  scale: 1;
+  color: var(--text);
+  text-shadow: 0 0 1px currentColor, 0 0 9px color-mix(in srgb, currentColor 23%, transparent);
+}
+body .home-nav:focus-within .home-nav-item:not(:focus) { color: var(--text-2); }
+body .row:focus, body .seek:focus {
+  scale: 1;
+  box-shadow: inset 3px 0 var(--accent), inset 0 0 28px color-mix(in srgb, var(--accent) 15%, transparent);
+  background: color-mix(in srgb, var(--text) 7%, transparent);
+}
+body .back-corner:focus, body .row-heart:focus { position: absolute; }
+body .row-heart:focus { border-radius: 50%; }
+body .pair button:focus { color: var(--on-accent); }
+body .row-heart { opacity: 1; }
+body .mosaic-card { left: 6%; bottom: 8%; }
+.pair p[role=alert] { font-size: 20px; color: var(--text); }
+
+/* Preserve focus and scroll positions while the opaque player covers the library. */
+#root:has(> .now) > .shell, #root:has(> .mosaic) > .now { visibility: hidden; }
+#root:has(> .now) .shell .backdrop-image,
+#root:has(> .mosaic) .now .backdrop-image { animation-play-state: paused; }
+#root:has(> .now) .mini-progress::after { transition: none; }
+body .route, body .now { animation: row-in 260ms var(--ease-enter) backwards; }
+body .stagger > :nth-child(n+12) { animation: none; }
+
+/* Fade the wall as one layer; reserve individual rotations for incoming art. */
+body .mosaic { animation-duration: 300ms; }
+body .mosaic-card { animation-duration: 320ms; }
+/* Limit blending to each tile. Keep the gap behind a rotating face neutral. */
+body .mosaic-tile { animation: none; isolation: isolate; }
+body .mosaic-tile.is-flip { background: var(--bg); }
+body .mosaic-tint { display: none; }
+body .mosaic-tile::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: var(--accent);
+  mix-blend-mode: color;
+  opacity: var(--tint-opacity);
+  pointer-events: none;
+}

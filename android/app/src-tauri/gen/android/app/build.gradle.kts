@@ -97,6 +97,7 @@ rust {
 }
 
 dependencies {
+    implementation("com.journeyapps:zxing-android-embedded:4.3.0")
     // Spotify App Remote (github.com/spotify/android-sdk, v0.8.0, Apache 2.0) and the Gson it needs
     implementation(files("libs/spotify-app-remote-release-0.8.0.aar"))
     // Spotify auth 4.0.1 (Maven Central): uses PKCE with the Spotify app, which current Spotify apps require

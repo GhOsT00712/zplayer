@@ -47,10 +47,10 @@ img { -webkit-user-drag: none; user-select: none; }
     animation-duration: 1ms !important; animation-delay: 0ms !important; animation-iteration-count: 1 !important;
     transition-duration: 1ms !important; transition-delay: 0ms !important; scroll-behavior: auto !important;
   }
-  :root:not([data-motion="full"]) :is(.backdrop-image, .now-headline span, .skeleton *) { animation: none !important; }
+  :root:not([data-motion="full"]) :is(.backdrop-image, .skeleton *) { animation: none !important; }
 }
 :root[data-motion="reduced"] *, :root[data-motion="reduced"] *::before, :root[data-motion="reduced"] *::after {
   animation-duration: 1ms !important; animation-delay: 0ms !important; animation-iteration-count: 1 !important;
   transition-duration: 1ms !important; transition-delay: 0ms !important; scroll-behavior: auto !important;
 }
-:root[data-motion="reduced"] :is(.backdrop-image, .now-headline span, .skeleton *) { animation: none !important; }
+:root[data-motion="reduced"] :is(.backdrop-image, .skeleton *) { animation: none !important; }

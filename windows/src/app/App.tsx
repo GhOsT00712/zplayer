@@ -4,20 +4,20 @@ import { messageOf, type PlaybackEngine } from '@zplayer/library';
 import { useAccount, useLiked, useLibrarySync, usePlayback, usePlaylists, useSongs } from '@zplayer/library/react';
 import { MiniPlayer, Mosaic, NowPlaying, PageBackground, Route, Shell, TopMenu, WindowControls, type FullscreenAdapter, type PlayerControls } from '@zplayer/theme';
 import type { Environment } from '../platform/environment';
-import { usePrefs } from '../platform/usePrefs';
+import { usePrefs } from '@zplayer/desktop-ui/usePrefs';
 import type { SdkEngine } from '../playback/sdkEngine';
-import { artOf, trackInfo } from './format';
-import { PIVOT, type Action, type RouteName } from './routes';
-import { AlbumPage } from './screens/AlbumPage';
-import { ArtistPage } from './screens/ArtistPage';
-import type { Ctx } from './screens/common';
+import { artOf, trackInfo } from '@zplayer/desktop-ui/format';
+import { PIVOT, type Action, type RouteName } from '@zplayer/desktop-ui/routes';
+import { AlbumPage } from '@zplayer/desktop-ui/screens/AlbumPage';
+import { ArtistPage } from '@zplayer/desktop-ui/screens/ArtistPage';
+import type { Ctx } from '@zplayer/desktop-ui/screens/common';
 import { DiagnosticsPage } from './screens/DiagnosticsPage';
-import { MusicHub } from './screens/MusicHub';
-import { PlaylistPage } from './screens/PlaylistPage';
-import { SearchHub } from './screens/SearchHub';
+import { MusicHub } from '@zplayer/desktop-ui/screens/MusicHub';
+import { PlaylistPage } from '@zplayer/desktop-ui/screens/PlaylistPage';
+import { SearchHub } from '@zplayer/desktop-ui/screens/SearchHub';
 import { SettingsPage } from './screens/SettingsPage';
 import { SignedOutPage, StartingPage } from './screens/SignedOutPage';
-import { StartPage } from './screens/StartPage';
+import { StartPage } from '@zplayer/desktop-ui/screens/StartPage';
 import './app.css';
 
 type StackEntry = { key: number; route: RouteName };
@@ -126,27 +126,35 @@ export function App({ engine, environment }: { engine: SdkEngine & PlaybackEngin
   // Keys: Esc / Backspace / Alt+← / mouse back go back (closing full screen, then now playing first).
   // F toggles full screen while something is playing; Space plays/pauses on the playing screens.
   useEffect(() => {
+    const goBack = () => {
+      if (fullOpen) setFullOpen(false);
+      else if (nowOpen) setNowOpen(false);
+      else back();
+    };
     const onKey = (event: KeyboardEvent) => {
       const typing = event.target instanceof HTMLInputElement && !['range', 'checkbox'].includes(event.target.type);
       if (typing && event.key !== 'Escape') return;
       const key = event.key.toLowerCase();
+      if (key === 'escape' || key === 'backspace' || (event.altKey && key === 'arrowleft')) {
+        event.preventDefault();
+        if (!event.repeat) goBack();
+        return;
+      }
       if (fullOpen) {
-        if (key === 'escape' || key === 'f') { event.preventDefault(); setFullOpen(false); }
+        if (key === 'f') { event.preventDefault(); setFullOpen(false); }
         if (key === ' ') { event.preventDefault(); action(() => engine.toggle()); }
         return;
       }
       if (key === 'f' && track && !event.ctrlKey && !event.altKey && !event.metaKey) { event.preventDefault(); setFullOpen(true); return; }
       if (nowOpen) {
-        if (key === 'escape') setNowOpen(false);
         if (key === ' ') { event.preventDefault(); action(() => engine.toggle()); }
         return;
       }
-      if (key === 'escape' || key === 'backspace' || (event.altKey && key === 'arrowleft')) { event.preventDefault(); back(); }
     };
     const onMouse = (event: MouseEvent) => {
       if (event.button !== 3) return;
       event.preventDefault();
-      if (fullOpen) setFullOpen(false); else if (nowOpen) setNowOpen(false); else back();
+      goBack();
     };
     window.addEventListener('keydown', onKey);
     window.addEventListener('mouseup', onMouse);
@@ -221,7 +229,7 @@ export function App({ engine, environment }: { engine: SdkEngine & PlaybackEngin
       case 'home': return <StartPage ctx={ctx} />;
       case 'music': return <MusicHub ctx={ctx} pivot={route.pivot} />;
       case 'search': return <SearchHub ctx={ctx} />;
-      case 'settings': return <SettingsPage ctx={ctx} onSignOut={account.signOut} />;
+      case 'settings': return <SettingsPage ctx={{ ...ctx, engine, snapshot }} onSignOut={account.signOut} />;
       case 'diagnostics': return <DiagnosticsPage snapshot={snapshot} environment={environment} onBack={back} />;
       case 'album': return <AlbumPage ctx={ctx} id={route.id} name={route.name} artwork={route.artwork} />;
       case 'artist': return <ArtistPage ctx={ctx} id={route.id} name={route.name} />;
@@ -236,7 +244,7 @@ export function App({ engine, environment }: { engine: SdkEngine & PlaybackEngin
       {stack.map((entry, i) => {
         const top = i === stack.length - 1;
         const ctx: Ctx = {
-          engine, snapshot, environment, prefs, open, back, inputEnabled: top && !nowOpen && !fullOpen, action, busy, sync,
+          engine, prefs, open, back, inputEnabled: top && !nowOpen && !fullOpen, action, busy, sync,
           playingId: song?.id,
         };
         return <Route key={entry.key} visible={top}>{page(entry.route, ctx)}</Route>;

@@ -1,8 +1,22 @@
+import { useState } from 'react';
+import { invoke, isTauri } from '@tauri-apps/api/core';
+import { messageOf } from '@zplayer/library';
 import { Section, TextPage } from '@zplayer/theme';
 import { Choices, Swatches } from '../../phone/Choices';
 import type { Ctx } from './common';
 
 export function SettingsPage({ ctx }: { ctx: Ctx }) {
+  const [pairing, setPairing] = useState(false);
+  const [message, setMessage] = useState('');
+  const pair = async () => {
+    setPairing(true);
+    setMessage('');
+    try {
+      await invoke('connect_tv');
+      setMessage('Code sent. Check your TV to finish signing in.');
+    } catch (error) { setMessage(messageOf(error)); }
+    finally { setPairing(false); }
+  };
   const { prefs, remote, sync } = ctx;
   return <TextPage onBack={ctx.back} kicker="zplayer · android" title="settings">
     <Section title="theme">
@@ -29,6 +43,11 @@ export function SettingsPage({ ctx }: { ctx: Ctx }) {
         : 'Playing through the Spotify app on this phone.'}</p>
       <button type="button" className="text-link" onClick={() => ctx.open({ kind: 'devices' })}>choose a device</button>
     </Section>
+    {isTauri() && <Section title="connect TV">
+      <p>On the same network, scan only your own TV to give it access to Spotify.</p>
+      <button className="text-link" disabled={pairing} onClick={pair}>{pairing ? 'connecting…' : 'connect TV'}</button>
+      {message && <p role="status">{message}</p>}
+    </Section>}
     <Section title="account">
       <p>Signed in to Spotify as {ctx.account?.name ?? 'your account'}.</p>
       <button type="button" className="text-link" onClick={ctx.signOut}>sign out</button>

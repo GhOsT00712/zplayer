@@ -85,21 +85,6 @@
 .now-top { flex: none; display: flex; align-items: center; gap: var(--s2); padding: var(--s2) var(--gutter) 0; }
 .now-mode { margin-left: auto; }
 
-.now-headline {
-  flex: none;
-  overflow: hidden;
-  white-space: nowrap;
-  /* the clip must leave room for descenders (g, y, p): padding grows the box, the negative margin gives it back */
-  padding-bottom: .3em;
-  margin: 0 0 -.3em calc(var(--gutter) - .07em);
-  font: 200 var(--fs-now-headline)/.9 var(--font);
-  letter-spacing: -.05em;
-  user-select: none;
-}
-/* the song title: lowercase, bleeding off the right edge and drifting slowly so long titles show */
-.now-headline span { display: inline-block; animation: artist-drift 36s linear infinite alternate, fade-in 800ms ease backwards; }
-@keyframes artist-drift { to { transform: translateX(-14vw); } }
-
 .now-body {
   flex: 1;
   min-height: 0;
@@ -118,13 +103,15 @@
   font: var(--w-light) var(--fs-now-title)/1.2 var(--font);   /* room for the bottoms of g and y: the clamp clips */
   letter-spacing: -.02em;
   display: -webkit-box;
+  overflow-wrap: anywhere;
   -webkit-line-clamp: 2;
   -webkit-box-orient: vertical;
   overflow: hidden;
 }
-.now-sub { display: block; margin: 6px 0 4px; font: var(--w-light) 24px/1.2 var(--font); color: var(--text-2); transition: color var(--t-fast); }
-button.now-title { text-align: left; transition: color var(--t-fast); }
-@media (hover: hover) { button.now-title:hover { color: var(--accent-text); } }
+.now-artist { display: block; max-width: 100%; margin: 6px 0 0; font: var(--w-light) clamp(24px, 2.4vw, 34px)/1.2 var(--font); }
+.now-sub { display: block; margin: 6px 0 4px; font: var(--w-light) 20px/1.2 var(--font); color: var(--text-2); transition: color var(--t-fast); }
+button.now-artist { text-align: left; transition: color var(--t-fast); }
+@media (hover: hover) { button.now-artist:hover { color: var(--accent-text); } }
 
 .now-seek { display: flex; align-items: center; gap: var(--s2); }
 .now-time { min-width: 48px; font-variant-numeric: tabular-nums; }

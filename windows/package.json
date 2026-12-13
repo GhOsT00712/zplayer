@@ -1,6 +1,6 @@
 {
   "name": "zplayer",
-  "version": "0.2.1",
+  "version": "0.3.0",
   "private": true,
   "type": "module",
   "scripts": {
@@ -15,7 +15,8 @@
     "@zplayer/theme": "*",
     "@tauri-apps/api": "^2.9.0",
     "react": "^19.2.0",
-    "react-dom": "^19.2.0"
+    "react-dom": "^19.2.0",
+    "@zplayer/desktop-ui": "*"
   },
   "devDependencies": {
     "@tauri-apps/cli": "^2.9.0",

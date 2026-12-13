@@ -66,11 +66,12 @@ export function MiniPlayer({ track, controls, onOpen }: { track: TrackInfo; cont
   </div>;
 }
 
-/** The playing window: album art fills the screen, the artist name is the headline. */
-export function NowPlaying({ track, controls, upNext, onClose, onPickUpNext, onArtist, onFullscreen }: {
+/** The playing window: track details sit beside the cover. */
+export function NowPlaying({ track, controls, background, upNext, onClose, onPickUpNext, onArtist, onFullscreen }: {
   track: TrackInfo;
   controls: PlayerControls;
   /** Leave out to hide the up next column (when the source can't list the queue). */
+  background?: string;
   upNext?: UpNextItem[];
   onClose: () => void;
   onPickUpNext?: (index: number) => void;
@@ -82,7 +83,7 @@ export function NowPlaying({ track, controls, upNext, onClose, onPickUpNext, onA
   const [queueOpen, setQueueOpen] = useState(false);
   const progress = track.durationMs ? controls.positionMs / track.durationMs : 0;
   return <div className={`now${upNext ? '' : ' no-queue'}`} role="dialog" aria-label="Now playing">
-    <Backdrop src={track.art} variant="now" />
+    <Backdrop src={background ?? track.art} variant="now" />
 
     <BackButton onClick={onClose} variant="now" />
     <header className="now-top clear-back" data-tauri-drag-region data-no-swipe>
@@ -91,17 +92,16 @@ export function NowPlaying({ track, controls, upNext, onClose, onPickUpNext, onA
       {onFullscreen && <RoundButton label="full screen (F)" onClick={onFullscreen} size="sm"><FullscreenIcon /></RoundButton>}
     </header>
 
-    <h1 className="now-headline"><span key={track.title}>{track.title.toLowerCase()}</span></h1>
-
     <div className="now-body">
       <section className="now-main">
         <div className="now-track" key={track.title}>
           <img className="now-art" src={track.art} alt={`${track.album} cover`} />
           <div className="now-copy">
+            <h1 className="now-title">{track.title}</h1>
             {onArtist
-              ? <button type="button" className="now-title" onClick={onArtist}>{track.artist}</button>
-              : <p className="now-title">{track.artist}</p>}
-            {track.album && <p className="now-sub">{track.album}</p>}
+              ? <button type="button" className="now-artist truncate" onClick={onArtist}>{track.artist}</button>
+              : <p className="now-artist truncate">{track.artist}</p>}
+            {track.album && <p className="now-sub truncate">{track.album}</p>}
           </div>
         </div>
 

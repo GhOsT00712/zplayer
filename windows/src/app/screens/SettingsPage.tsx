@@ -1,7 +1,9 @@
 import { useEffect, useState } from 'react';
 import { DataView, List, Row, Section, TextPage, ThemeSwitch, type DataState } from '@zplayer/theme';
 import type { AppDevice } from '../../playback/sdkEngine';
-import type { Ctx } from './common';
+import type { Ctx as SharedCtx } from '@zplayer/desktop-ui/screens/common';
+import type { EngineSnapshot, SdkEngine } from '../../playback/sdkEngine';
+type Ctx = SharedCtx & { engine: SdkEngine; snapshot: EngineSnapshot };
 
 /** Where music plays. Spotify Connect devices show up here while they are online. */
 function PlaybackDevices({ ctx }: { ctx: Ctx }) {

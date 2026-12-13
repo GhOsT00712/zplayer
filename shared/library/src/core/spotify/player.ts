@@ -64,8 +64,11 @@ const withDevice = (path: string, deviceId?: string | null) =>
 
 export const transferTo = (t: Transport, deviceId: string, play = false) =>
   t.call<void>('/me/player', 'PUT', { device_ids: [deviceId], play });
-export const playUris = (t: Transport, uris: string[], index: number, deviceId?: string | null) =>
-  t.call<void>(withDevice('/me/player/play', deviceId), 'PUT', { uris, offset: { position: index } });
+export async function playUris(t: Transport, uris: string[], index: number, deviceId?: string | null) {
+  if (!Number.isInteger(index) || !uris[index]) throw new Error('Select a song to play.');
+  // Spotify only honours offset for album and playlist contexts.
+  await t.call<void>(withDevice('/me/player/play', deviceId), 'PUT', { uris: uris.slice(index) });
+}
 export const playContext = (t: Transport, contextUri: string, offsetUri?: string, deviceId?: string | null) =>
   t.call<void>(withDevice('/me/player/play', deviceId), 'PUT', {
     context_uri: contextUri,

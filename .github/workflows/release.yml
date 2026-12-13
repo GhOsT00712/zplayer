@@ -1,4 +1,4 @@
-# Builds the Windows installer and the signed Android APK when a version tag is pushed, then
+# Builds the Windows installer and signed phone and TV APKs when a version tag is pushed, then
 # attaches them to a DRAFT GitHub release. Review the draft and press Publish.
 #
 #   git tag v0.3.0 && git push origin v0.3.0
@@ -63,9 +63,12 @@ jobs:
       - uses: actions/setup-java@v4
         with: { distribution: temurin, java-version: 17 }
       - uses: dtolnay/rust-toolchain@stable
-        with: { targets: aarch64-linux-android }
+        with: { targets: 'aarch64-linux-android,armv7-linux-androideabi' }
       - uses: Swatinem/rust-cache@v2
-        with: { workspaces: 'android/app/src-tauri -> target' }
+        with:
+          workspaces: |
+            android/app/src-tauri -> target
+            tv/app/src-tauri -> target
       - name: Android SDK and NDK
         run: |
           yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null || true
@@ -81,6 +84,8 @@ jobs:
         run: |
           v=$(node -p "require('./android/app/src-tauri/tauri.conf.json').version")
           [ "v$v" = "$TAG" ] || { echo "Tag $TAG does not match app version $v"; exit 1; }
+          tv=$(node -p "require('./tv/app/src-tauri/tauri.conf.json').version")
+          [ "v$tv" = "$TAG" ] || { echo "Tag $TAG does not match TV version $tv"; exit 1; }
       - name: Signing key
         env:
           KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
@@ -96,16 +101,21 @@ jobs:
             echo "keyAlias=$KEY_ALIAS"
             echo "keyPassword=$KEY_PASSWORD"
           } > android/app/src-tauri/gen/android/keystore.properties
+          cp android/app/src-tauri/gen/android/keystore.properties tv/app/src-tauri/gen/android/keystore.properties
       - run: npm ci
       - run: npm run apk:release --workspace zplayer-android-app
-      - name: Stage the APK and check its signature
+      - run: npm run apk:release --workspace zplayer-tv-app
+      - name: Stage the APKs and check signatures
         run: |
           mkdir dist
           v="${TAG#v}"
           apk=android/app/src-tauri/gen/android/app/build/outputs/apk/arm64/release/app-arm64-release.apk
           cp "$apk" "dist/ZPLAYER_${v}_android-arm64.apk"
+          cp tv/app/src-tauri/gen/android/app/build/outputs/apk/arm/release/app-arm-release.apk "dist/ZPLAYER_${v}_android-tv-armv7.apk"
           bt=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
-          "$bt/apksigner" verify --print-certs "dist/ZPLAYER_${v}_android-arm64.apk" | grep "SHA-1"
+          for file in dist/*.apk; do
+            "$bt/apksigner" verify --print-certs "$file" | grep "SHA-1"
+          done
       - uses: actions/upload-artifact@v4
         with: { name: android, path: dist/*, if-no-files-found: error }
 
@@ -122,5 +132,9 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
+          if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            echo "Release $TAG already exists. Keeping its uploaded assets."
+            exit 0
+          fi
           gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --draft --verify-tag \
             --title "ZPLAYER ${TAG#v}" --generate-notes dist/*

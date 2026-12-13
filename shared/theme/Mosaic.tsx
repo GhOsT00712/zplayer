@@ -1,6 +1,6 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
+import { memo, useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import { BackButton, RoundButton } from './Controls';
-import { NextIcon, PauseIcon, PlayIcon, PreviousIcon } from './Icons';
+import { HeartIcon, NextIcon, PauseIcon, PlayIcon, PreviousIcon } from './Icons';
 import type { PlayerControls, TrackInfo } from './Player';
 import './mosaic.css';
 
@@ -11,50 +11,34 @@ import './mosaic.css';
  * Controls, the back button and the pointer hide after a few idle seconds.
  */
 
-interface Tile { x: number; y: number; span: number; cover: number }
+interface Tile { x: number; y: number; span: number; cover: number; next?: number; ready?: boolean }
 const NOW = -1; // tile shows the current album
-
-function seeded(seed: number) {
-  let a = seed;
-  return () => {
-    a |= 0; a = a + 0x6d2b79f5 | 0;
-    let t = Math.imul(a ^ a >>> 15, 1 | a);
-    t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t;
-    return ((t ^ t >>> 14) >>> 0) / 4294967296;
-  };
-}
 
 /** Tiles that touch tile `t` (sides or corners). */
 const touching = (tiles: Tile[], t: Tile) => tiles.filter(o => o !== t
   && o.x < t.x + t.span + 1 && t.x < o.x + o.span + 1 && o.y < t.y + t.span + 1 && t.y < o.y + o.span + 1);
 
-/**
- * The cover to show next: never the same as a touching tile, and the one least seen on the wall
- * so far, so every liked or playlisted album gets its turn before any repeats.
- */
-function pickCover(tiles: Tile[], t: Tile, coverCount: number, rand: () => number, current = -2, avoid = -2) {
+/** Prefer less common covers and avoid neighbouring duplicates when possible. */
+function pickCover(tiles: Tile[], t: Tile, coverCount: number, avoid: number) {
   // `avoid`: the playing album, which already fills the big tiles
-  const near = new Set([...touching(tiles, t).map(o => o.cover), avoid]);
+  const near = new Set([...touching(tiles, t).map(o => o.next ?? o.cover), avoid]);
   const seen = new Array<number>(coverCount).fill(0);
   tiles.forEach(o => { if (o.cover >= 0 && o !== t) seen[o.cover]!++; });
   let best: number[] = []; let min = Infinity;
   for (let c = 0; c < coverCount; c++) {
-    if (near.has(c) || c === current) continue;
+    if (near.has(c) || c === t.cover) continue;
     if (seen[c]! < min) { min = seen[c]!; best = [c]; } else if (seen[c] === min) best.push(c);
   }
-  return best.length ? best[Math.floor(rand() * best.length)]! : Math.floor(rand() * coverCount);
+  // In small libraries allow a neighbouring cover, then the playing album, but never the same image.
+  if (!best.length) {
+    for (let c = 0; c < coverCount; c++) if (c !== t.cover && c !== avoid) best.push(c);
+    if (!best.length && avoid >= 0 && avoid !== t.cover) best.push(avoid);
+  }
+  return best[Math.floor(Math.random() * best.length)] ?? t.cover;
 }
 
-/** Any cover except the tile's own, its neighbours' and the playing album's, chosen at random. */
-function randomCover(tiles: Tile[], t: Tile, coverCount: number, avoid: number) {
-  const skip = new Set([...touching(tiles, t).map(o => o.cover), t.cover, avoid]);
-  const allowed = Array.from({ length: coverCount }, (_, c) => c).filter(c => !skip.has(c));
-  return allowed.length ? allowed[Math.floor(Math.random() * allowed.length)]! : t.cover;
-}
-
-/** Packs squares of 1–4 cells into the grid with no holes. Deterministic for a given size. */
+/** Pack a fresh arrangement of squares each time the wall opens. */
 function packWall(cols: number, rows: number, coverCount: number, avoid: number): Tile[] {
-  const rand = seeded(cols * 131 + rows);
   const used = Array.from({ length: rows }, () => new Array<boolean>(cols).fill(false));
   const fits = (x: number, y: number, s: number) => {
     for (let dy = 0; dy < s; dy++) for (let dx = 0; dx < s; dx++) {
@@ -65,7 +49,7 @@ function packWall(cols: number, rows: number, coverCount: number, avoid: number)
   const tiles: Tile[] = [];
   for (let y = 0; y < rows; y++) for (let x = 0; x < cols; x++) {
     if (used[y]![x]) continue;
-    const roll = rand();
+    const roll = Math.random();
     let span = roll < .03 ? 4 : roll < .1 ? 3 : roll < .34 ? 2 : 1;
     while (span > 1 && !fits(x, y, span)) span--;
     for (let dy = 0; dy < span; dy++) for (let dx = 0; dx < span; dx++) used[y + dy]![x + dx] = true;
@@ -78,7 +62,7 @@ function packWall(cols: number, rows: number, coverCount: number, avoid: number)
     .sort((a, b) => b.t.span - a.t.span || a.i - b.i);
   big.slice(0, 2).forEach(({ i }) => { tiles[i]!.cover = NOW; });
   // Big tiles first, so the largest squares get the widest choice.
-  [...tiles].sort((a, b) => b.span - a.span).forEach(t => { if (t.cover !== NOW) t.cover = pickCover(tiles, t, coverCount, rand, -2, avoid); });
+  [...tiles].sort((a, b) => b.span - a.span).forEach(t => { if (t.cover !== NOW) t.cover = pickCover(tiles, t, coverCount, avoid); });
   return tiles;
 }
 
@@ -117,64 +101,96 @@ const documentFullscreen: FullscreenAdapter = {
   },
 };
 
-export function Mosaic({ track, covers: source, controls, onClose, fullscreen = documentFullscreen }: {
+const CoverTile = memo(function CoverTile({ tile, src, incoming, updateTile }: {
+  tile: Tile; src?: string; incoming?: string; updateTile: (tile: Tile, replacement: Tile) => void;
+}) {
+  const cls = `mosaic-tile${tile.cover === NOW ? ' is-now' : ''}${tile.ready ? ' is-flip' : ''}`;
+  const next = tile.next;
+  return <div className={cls} style={{ '--x': tile.x, '--y': tile.y, '--s': tile.span } as CSSProperties}>
+    <img key={tile.cover} src={src} alt="" draggable={false} />
+    {next !== undefined && <img key={next} className="incoming" src={incoming} alt="" draggable={false}
+      onLoad={() => updateTile(tile, { ...tile, ready: true })}
+      onError={() => updateTile(tile, { ...tile, next: undefined, ready: false })}
+      onAnimationEnd={() => updateTile(tile, { ...tile, cover: next, next: undefined, ready: false })} />}
+  </div>;
+});
+
+// Playback progress changes twice a second. Only artwork, layout and flips affect the wall.
+const MosaicWall = memo(function MosaicWall({ source, art, w, h, cell }: {
+  source: string[]; art: string; w: number; h: number; cell: number;
+}) {
+  const covers = useMemo(() => source.length ? [...new Set(source)] : [art], [source, art]);
+  const cols = Math.ceil(w / cell);
+  const rows = Math.ceil(h / cell);
+  // The playing album stays out of the small tiles. Read through a ref so a song change
+  // doesn't repack the wall; flips keep it out from then on.
+  const playingRef = useRef(-2);
+  playingRef.current = covers.indexOf(art);
+  const initial = useMemo(() => packWall(cols, rows, covers.length, playingRef.current), [cols, rows, covers.length]);
+  const [tiles, setTiles] = useState(initial);
+  useEffect(() => { setTiles(initial); }, [initial]);
+  const tilesRef = useRef(tiles);
+  tilesRef.current = tiles;
+
+  // Preload the second face before turning. Only an animation completion commits the swap.
+  const updateTile = useCallback((tile: Tile, replacement: Tile) => {
+    setTiles(wall => wall.map(t => t === tile ? replacement : t));
+  }, []);
+
+  useEffect(() => {
+    if (covers.length < 2) return;
+    let last: Tile | undefined;
+    let timer: number;
+    const flipOne = () => {
+      const wall = tilesRef.current;
+      if (!reducedMotion()) {
+        const available = wall.filter(t => t.cover !== NOW && t.next === undefined && (t.x !== last?.x || t.y !== last?.y));
+        const tile = available[Math.floor(Math.random() * available.length)];
+        if (tile) {
+          const next = pickCover(wall, tile, covers.length, playingRef.current);
+          if (next !== tile.cover) {
+            last = tile;
+            updateTile(tile, { ...tile, next });
+          }
+        }
+      }
+      timer = window.setTimeout(flipOne, 350 + Math.random() * 850);
+    };
+    timer = window.setTimeout(flipOne, 700 + cols * 22 + Math.random() * 500);
+    return () => window.clearTimeout(timer);
+  }, [initial, cols, covers.length, updateTile]);
+
+  return <div className="mosaic-wall" aria-hidden="true">
+    {tiles.map((tile, i) => <CoverTile key={tile.cover === NOW ? i + '-' + art : i} tile={tile}
+      src={tile.cover === NOW ? art : covers[tile.cover]}
+      incoming={tile.next === undefined ? undefined : covers[tile.next]} updateTile={updateTile} />)}
+  </div>;
+});
+
+export function Mosaic({ track, covers: source, controls, onClose, fullscreen = documentFullscreen, idleMs = 3000, viewport, expandedControls, exitHint = 'full screen · esc to exit' }: {
   track: TrackInfo;
   /** Cover art to build the wall from (your liked songs' and playlists' albums). */
   covers: string[];
   controls: PlayerControls;
   onClose: () => void;
   fullscreen?: FullscreenAdapter;
+  idleMs?: number;
+  viewport?: { w: number; h: number };
+  expandedControls?: boolean;
+  exitHint?: string;
 }) {
-  const covers = source.length ? source : [track.art];
-  const { w, h } = useViewport();
-  const cell = Math.round(Math.max(44, Math.min(96, w / 22)));
-  const cols = Math.ceil(w / cell);
-  const rows = Math.ceil(h / cell);
-  // The playing album stays out of the small tiles. Read through a ref so a song change
-  // doesn't repack the wall; flips keep it out from then on.
-  const playingRef = useRef(-2);
-  playingRef.current = covers.indexOf(track.art);
-  const initial = useMemo(() => packWall(cols, rows, covers.length, playingRef.current), [cols, rows, covers.length]);
-  const [tiles, setTiles] = useState(initial);
-  const [flipping, setFlipping] = useState<Set<number>>(() => new Set());
   const [idle, setIdle] = useState(false);
-  useEffect(() => { setTiles(initial); }, [initial]);
-  const tilesRef = useRef(tiles);
-  tilesRef.current = tiles;
+  const windowSize = useViewport();
+  const { w, h } = viewport ?? windowSize;
+  const cell = Math.round(Math.max(44, Math.min(96, w / 22)));
 
-  // Covers flip at random: a random tile, after a random pause (0.35–1.2 s), to a random cover that
-  // differs from its neighbours and from the playing album. Several tiles can be mid-flip at once.
-  useEffect(() => {
-    const timers = new Set<number>();
-    const later = (fn: () => void, ms: number) => { const id = window.setTimeout(() => { timers.delete(id); fn(); }, ms); timers.add(id); };
-    const flipOne = () => {
-      const current = tilesRef.current;
-      if (!reducedMotion() && current.length) {
-        const i = Math.floor(Math.random() * current.length);
-        if (current[i]!.cover !== NOW) {
-          setFlipping(f => new Set(f).add(i));
-          // swap the cover at the half-way point, when the tile is edge-on
-          later(() => setTiles(now => {
-            const next = now.slice();
-            next[i] = { ...now[i]!, cover: randomCover(now, now[i]!, covers.length, playingRef.current) };
-            return next;
-          }), 350);
-          later(() => setFlipping(f => { const n = new Set(f); n.delete(i); return n; }), 720);
-        }
-      }
-      later(flipOne, 350 + Math.random() * 850);
-    };
-    later(flipOne, 900);
-    return () => timers.forEach(window.clearTimeout);
-  }, [covers.length]);
-
-  // Hide the controls and pointer after 3 s without input.
+  // Hide the controls and pointer after inactivity.
   const idleTimer = useRef(0);
   const wake = useCallback(() => {
     setIdle(false);
     window.clearTimeout(idleTimer.current);
-    idleTimer.current = window.setTimeout(() => setIdle(true), 3000);
-  }, []);
+    idleTimer.current = window.setTimeout(() => setIdle(true), idleMs);
+  }, [idleMs]);
   useEffect(() => {
     wake();
     window.addEventListener('pointermove', wake);
@@ -195,21 +211,12 @@ export function Mosaic({ track, covers: source, controls, onClose, fullscreen = 
   const progress = track.durationMs ? controls.positionMs / track.durationMs : 0;
 
   return <div className={`mosaic${idle ? ' is-idle' : ''}`} role="dialog" aria-label="Full screen" style={{ '--cell': `${cell}px` } as CSSProperties}>
-    <div className="mosaic-wall" aria-hidden="true">
-      {tiles.map((tile, i) => {
-        const now = tile.cover === NOW;
-        const cls = `mosaic-tile${now ? ' is-now' : ''}${flipping.has(i) ? ' is-flip' : ''}`;
-        return <div key={now ? `${i}-${track.art}` : i} className={cls}
-          style={{ '--x': tile.x, '--y': tile.y, '--s': tile.span } as CSSProperties}>
-          <img src={now ? track.art : covers[tile.cover]} alt="" draggable={false} />
-        </div>;
-      })}
-    </div>
+    <MosaicWall source={source} art={track.art} w={w} h={h} cell={cell} />
     <div className="mosaic-tint" />
     <div className="mosaic-shade" />
 
     <BackButton onClick={onClose} label="Exit full screen" />
-    <span className="t-meta mosaic-hint">full screen · esc to exit</span>
+    <span className="t-meta mosaic-hint">{exitHint}</span>
 
     <section className="mosaic-card" key={track.title} aria-live="polite">
       <img className="mosaic-art" src={track.art} alt={`${track.album} cover`} />
@@ -217,13 +224,19 @@ export function Mosaic({ track, covers: source, controls, onClose, fullscreen = 
         <span className="mosaic-artist truncate">{track.artist}</span>
         <span className="mosaic-album truncate">{track.album}</span>
         <span className="mosaic-title">{track.title}</span>
-        <span className="mosaic-progress" style={{ '--p': progress } as CSSProperties} />
+        {expandedControls && controls.onSeek
+          ? <input className="seek" type="range" aria-label="Seek" min={0} max={track.durationMs || 1}
+              step={1000} value={controls.positionMs} style={{ '--p': progress } as CSSProperties}
+              onChange={event => controls.onSeek?.(+event.target.value)} />
+          : <span className="mosaic-progress" style={{ '--p': progress } as CSSProperties} />}
         <div className="mosaic-controls">
           <RoundButton label="previous" onClick={controls.onPrevious} size="sm"><PreviousIcon /></RoundButton>
           <RoundButton label={controls.playing ? 'pause' : 'play'} onClick={controls.onToggle} size="sm">
             {controls.playing ? <PauseIcon /> : <PlayIcon />}
           </RoundButton>
           <RoundButton label="next" onClick={controls.onNext} size="sm"><NextIcon /></RoundButton>
+          {expandedControls && controls.onLike && <RoundButton label={controls.liked ? 'unlike' : 'like'}
+            onClick={controls.onLike} size="sm" active={controls.liked}><HeartIcon filled={controls.liked} /></RoundButton>}
         </div>
       </div>
     </section>

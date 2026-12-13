@@ -1,0 +1,130 @@
+import { testExit } from './exit.mjs';
+import assert from 'node:assert/strict';
+import { chromium } from 'playwright-core';
+import { createServer } from 'vite';
+
+const server = await createServer({ server: { host: '127.0.0.1', port: 0 } });
+await server.listen();
+let browser;
+try {
+  browser = await chromium.launch({ channel: process.env.TV_BROWSER || 'chrome' });
+  await testExit(browser, server.resolvedUrls.local[0]);
+  const page = await browser.newPage();
+  page.setDefaultTimeout(5000);
+  const errors = [];
+  page.on('pageerror', error => errors.push(error.message));
+  const focused = selector => page.waitForSelector(selector + ':focus');
+  const press = async (key, selector) => {
+    await page.keyboard.press(key);
+    await focused(selector);
+    if (key === 'Enter' || key === 'Escape') await page.waitForTimeout(450);
+  };
+  for (const width of [960, 1920, 3840, 1280]) {
+    await page.setViewportSize({ width, height: width * 9 / 16 });
+    await page.goto(server.resolvedUrls.local[0]);
+    await focused('.qp-tile');
+    await page.waitForSelector('.qp-section:nth-child(3) .qp-tile');
+    const box = await page.locator('#root').boundingBox();
+    assert.equal(box.width, width);
+    assert.equal(box.height, width * 9 / 16);
+    const arrow = await page.locator('.home-back').boundingBox();
+    const menu = await page.locator('.home-nav').boundingBox();
+    assert.equal(arrow.y, 20 * width / 1280);
+    assert.ok(menu.y >= arrow.y + arrow.height && menu.y < box.height * .07);
+    assert.ok(await page.locator('.home-panorama').evaluate(el => el.scrollWidth <= el.clientWidth));
+  }
+  assert.ok(await page.locator('.home-back').isVisible());
+  assert.equal(await page.locator('.home-top').evaluate(el => getComputedStyle(el, '::before').content), 'none');
+  assert.equal(await page.locator('.qp-tile:focus').evaluate(el => getComputedStyle(el).outlineStyle), 'none');
+  await press('ArrowUp', '.home-nav-item:first-child');
+  for (let i = 2; i <= 7; i++) await press('ArrowRight', '.home-nav-item:nth-child(' + i + ')');
+  assert.equal(await page.locator('.home-nav-item:focus').evaluate(el => getComputedStyle(el).boxShadow), 'none');
+  if (process.env.TV_SCREENSHOT) {
+    await page.waitForTimeout(600);
+    await page.screenshot({ path: process.env.TV_SCREENSHOT });
+  }
+  for (let i = 6; i >= 1; i--) await press('ArrowLeft', '.home-nav-item:nth-child(' + i + ')');
+  await press('ArrowDown', '.qp-tile');
+  await press('Enter', '.pivot-header');
+  assert.ok(await page.locator('.home-back').isEnabled());
+  await page.waitForSelector('.row');
+  await press('ArrowDown', '.row');
+  await press('ArrowRight', '.row-heart');
+  await press('ArrowLeft', '.row');
+  await press('Enter', '.row.is-active');
+  await press('Escape', '.qp-tile');
+  const bar = await page.locator('.mini').boundingBox();
+  assert.equal(bar.y + bar.height, page.viewportSize().height);
+  assert.equal(bar.width, page.viewportSize().width);
+  await press('ArrowUp', '.home-nav-item:first-child');
+  await press('Enter', '.now-controls .round-lg');
+  const back = await page.locator('.now .back-corner').boundingBox();
+  assert.ok(Math.abs(back.x - 66) < 1 && Math.abs(back.y - 40) < 1);
+  if (process.env.TV_PREVIEWS) await page.screenshot({ path: process.env.TV_PREVIEWS + '/NowPlaying.png' });
+  await press('ArrowUp', '.seek');
+  await page.keyboard.press('ArrowRight');
+  await page.waitForFunction(() => +document.querySelector('.seek').value >= 10000);
+  assert.equal(await page.locator('.now-headline').count(), 0);
+  assert.ok(await page.locator('.now-title + .now-artist').isVisible());
+  await press('ArrowUp', '.now-artist');
+  await press('ArrowUp', '.now .back-corner');
+  await press('ArrowRight', '.now-top button');
+  await press('Enter', '.mosaic-controls button:nth-child(2)');
+  assert.equal(await page.locator('.mosaic .seek, .mosaic-progress').count(), 1);
+  assert.equal(await page.locator('.mosaic-controls input').count(), 0);
+  assert.ok(await page.locator('.now').isHidden());
+  assert.ok(await page.locator('.shell').isHidden());
+  assert.equal(await page.locator('.mosaic-tile').first().evaluate(el => getComputedStyle(el).animationName), 'none');
+  const hint = page.locator('.mosaic-hint');
+  assert.equal(await hint.textContent(), 'Exit full screen');
+  assert.ok(await hint.isVisible());
+  if (process.env.TV_PREVIEWS) {
+    await page.waitForTimeout(400);
+    await page.screenshot({ path: process.env.TV_PREVIEWS + '/Fullscreen.png' });
+  }
+  await press('ArrowUp', '.mosaic .seek');
+  await press('ArrowUp', '.mosaic .back-corner');
+  await press('ArrowDown', '.mosaic .seek');
+  await press('ArrowDown', '.mosaic-controls button:nth-child(2)');
+  const layout = () => page.locator('.mosaic-tile').evaluateAll(tiles => tiles.map(t => t.style.cssText));
+  const firstWall = await layout();
+  const swaps = await page.locator('.mosaic-wall').evaluate(wall => new Promise(resolve => {
+    const results = [];
+    const timeout = setTimeout(() => resolve(results), 8000);
+    wall.addEventListener('animationend', event => {
+      if (event.animationName !== 'tile-incoming') return;
+      const face = event.target;
+      const tile = face.parentElement;
+      const changed = face.naturalWidth > 0 && face.src !== tile.firstElementChild.src;
+      setTimeout(() => {
+        results.push(changed && tile.firstElementChild === face && !tile.getAnimations().length);
+        if (results.length === 3) {
+          clearTimeout(timeout);
+          resolve(results);
+        }
+      }, 120);
+    });
+  }));
+  assert.deepEqual(swaps, [true, true, true], 'each flip retains a different loaded face without replaying the entrance');
+  assert.deepEqual(await layout(), firstWall);
+  await page.waitForSelector('.mosaic.is-idle', { timeout: 7000 });
+  await press('ArrowRight', '.mosaic-controls button:nth-child(3)');
+  await page.waitForSelector('.mosaic:not(.is-idle)');
+  await press('Escape', '.now-top button');
+  await press('Enter', '.mosaic-controls button:nth-child(2)');
+  assert.notDeepEqual(await layout(), firstWall, 'reopening randomizes tile positions');
+  await press('Escape', '.now-top button');
+  await press('Escape', '.home-nav-item:first-child');
+  // Sign out of the browser preview only.
+  await page.locator('.home-nav-item').filter({ hasText: 'settings' }).click();
+  await page.getByRole('button', { name: 'sign out', exact: true }).click();
+  await page.waitForSelector('.pair');
+  assert.deepEqual(await page.locator('.pair button').allTextContents(), ['ZPLAYER app']);
+  assert.match(await page.locator('.pair').innerText(), /connect TV/i);
+  assert.doesNotMatch(await page.locator('.pair').innerText(), /camera/i);
+  assert.deepEqual(errors, []);
+  console.log('TV viewport, focus, playback, seek, idle and Back checks passed.');
+} finally {
+  await browser?.close();
+  await server.close();
+}

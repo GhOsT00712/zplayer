@@ -6,13 +6,21 @@
     "android/frontend",
     "windows",
     "shared/theme",
-    "shared/library"
+    "shared/library",
+    "tv/app",
+    "tv/frontend",
+    "shared/desktop-ui"
   ],
   "scripts": {
     "typecheck": "npm run typecheck --workspaces --if-present",
     "build:android": "npm run apk --workspace zplayer-android-app",
     "build:windows": "npm run tauri --workspace zplayer -- build",
-    "preview:android": "npm run dev --workspace zplayer-android-frontend"
+    "preview:android": "npm run dev --workspace zplayer-android-frontend",
+    "relay:tv": "node tv/relay/local.mjs",
+    "relay:serve": "node tv/relay/server.mjs",
+    "test:relay": "node --test tv/relay/test.mjs",
+    "preview:tv": "npm run dev -w zplayer-tv-frontend",
+    "build:tv": "npm run apk -w zplayer-tv-app"
   },
   "engines": {
     "node": ">=22.12.0"

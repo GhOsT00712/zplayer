@@ -162,18 +162,23 @@ pub async fn auth_login(
     }
 
     let (verifier, state) = new_pkce_parameters();
+    let code = authorize(&handle, &app, &client_id, state, &pkce_challenge(&verifier), &scope_string(ANDROID_EXTRA)).await?;
+    app.auth.complete_login(client_id, &code, REDIRECT, &verifier).await
+}
+
+async fn authorize(handle: &AppHandle, app: &Android, client_id: &str, state: String, challenge: &str, scopes: &str) -> Result<String, Failure> {
     let (reply, code) = oneshot::channel();
     *app.pending.lock().unwrap() = Some(Pending { state: state.clone(), reply });
 
     let mut url = Url::parse("https://accounts.spotify.com/authorize").unwrap();
     url.query_pairs_mut().extend_pairs([
-        ("client_id", client_id.as_str()),
+        ("client_id", client_id),
         ("response_type", "code"),
         ("redirect_uri", REDIRECT),
         ("code_challenge_method", "S256"),
-        ("code_challenge", &pkce_challenge(&verifier)),
+        ("code_challenge", challenge),
         ("state", &state),
-        ("scope", &scope_string(ANDROID_EXTRA)),
+        ("scope", scopes),
     ]);
     handle
         .opener()
@@ -188,7 +193,29 @@ pub async fn auth_login(
             return Err(Failure::local("Sign-in timed out after five minutes. Try connect again."));
         }
     };
-    app.auth.complete_login(client_id, &code, REDIRECT, &verifier).await
+    Ok(code)
+}
+
+#[cfg(target_os = "android")]
+pub struct Pairing(pub tauri::plugin::PluginHandle<tauri::Wry>);
+
+#[tauri::command]
+pub async fn connect_tv(handle: AppHandle, app: State<'_, Android>) -> Result<(), Failure> {
+    #[cfg(not(target_os = "android"))]
+    return Err(Failure::local("Use ZPLAYER on Android."));
+    #[cfg(target_os = "android")]
+    {
+        let _guard = app.auth.try_login_guard("Finish the open sign-in first.")?;
+        let client = app.auth.client_id().await?.ok_or_else(|| Failure::local("Sign in first."))?;
+        let plugin = handle.state::<Pairing>();
+        let scan: Value = plugin.0.run_mobile_plugin_async("scan", serde_json::json!({})).await
+            .map_err(|e| Failure::local(e.to_string()))?;
+        let challenge = scan["challenge"].as_str().ok_or_else(|| Failure::local("Invalid code."))?;
+        let (_, state) = new_pkce_parameters();
+        let code = authorize(&handle, &app, &client, state, challenge, &scope_string(&[])).await?;
+        plugin.0.run_mobile_plugin_async("sendCode", serde_json::json!({"client":client,"code":code})).await
+            .map_err(|e| Failure::local(e.to_string()))
+    }
 }
 
 #[tauri::command]

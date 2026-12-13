@@ -5,19 +5,19 @@ import { PIVOT } from '../routes';
 import type { Ctx } from './common';
 
 /** The start page: liked songs, your playlists and recent history as tiles. */
-export function StartPage({ ctx }: { ctx: Ctx }) {
+export function StartPage({ ctx, limit = 9 }: { ctx: Ctx; limit?: number }) {
   const playlists = usePlaylists();
   const history = useHistory();
 
   const songTiles: HomeTile[] = [
     { key: 'songs', label: 'songs', icon: <HeartIcon filled />, big: true, onClick: () => ctx.open({ kind: 'music', pivot: PIVOT.songs }) },
   ];
-  const playlistTiles: HomeTile[] = (playlists.data ?? []).slice(0, 9).map((playlist, i) => ({
+  const playlistTiles: HomeTile[] = (playlists.data ?? []).slice(0, limit).map((playlist, i) => ({
     key: playlist.id, label: playlist.title, art: playlist.artwork, big: i === 0,
     onClick: () => ctx.open({ kind: 'playlist', playlist }),
   }));
-  const entries = history.items.slice(0, 9);
-  const uris = entries.map(entry => entry.song.uri);
+  const entries = history.items.slice(0, limit);
+  const uris = history.items.map(entry => entry.song.uri);
   const historyTiles: HomeTile[] = entries.map(({ song }, i) => ({
     key: `${song.id}-${i}`, label: `${song.title} · ${artistNames(song)}`, art: song.album.artwork, big: i === 0,
     onClick: () => ctx.action(() => ctx.engine.playSongs(uris, i)),

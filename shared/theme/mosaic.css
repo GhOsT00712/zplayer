@@ -58,11 +58,13 @@
   filter: var(--tile-filter);
 }
 .mosaic-tile.is-now img { filter: var(--tile-now-filter); }
-.mosaic-tile.is-flip { animation: tile-flip 700ms var(--ease); }
+/* Keep the entrance on the container. The two faces turn together without restarting it. */
+.mosaic-tile .incoming { position: absolute; inset: 0; visibility: hidden; }
+.mosaic-tile.is-flip img { backface-visibility: hidden; animation: tile-out 700ms ease-in-out both; }
+.mosaic-tile.is-flip .incoming { visibility: visible; animation-name: tile-incoming; }
 @keyframes tile-in { from { opacity: 0; transform: perspective(800px) rotateY(-50deg); } }
-@keyframes tile-flip {
-  50% { transform: perspective(800px) rotateY(90deg); }
-}
+@keyframes tile-out { from { transform: perspective(800px) rotateY(0deg); } to { transform: perspective(800px) rotateY(180deg); } }
+@keyframes tile-incoming { from { transform: perspective(800px) rotateY(-180deg); } to { transform: perspective(800px) rotateY(0deg); } }
 
 /* one colour over the whole wall: the accent's hue on the covers' greys */
 .mosaic-tint { position: absolute; inset: 0; background: var(--accent); mix-blend-mode: color; opacity: var(--tint-opacity); pointer-events: none; }

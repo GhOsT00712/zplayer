@@ -1,0 +1,19 @@
+{
+  "$schema": "../gen/schemas/mobile-schema.json",
+  "identifier": "default",
+  "description": "The TV UI: Android back button, leaving the app from home, Spotify sign-in and Web API",
+  "windows": [
+    "main"
+  ],
+  "permissions": [
+    "core:default",
+    "core:app:allow-exit",
+    "allow-cancel-pairing",
+    "allow-auth-restore",
+    "allow-auth-scopes",
+    "allow-open-spotify",
+    "allow-auth-login",
+    "allow-auth-logout",
+    "allow-spotify-api"
+  ]
+}

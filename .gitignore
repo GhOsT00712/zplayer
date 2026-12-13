@@ -1,4 +1,4 @@
-# Publish the two apps. Keep other workspace projects local.
+# Publish the three apps. Keep other workspace projects local.
 /*
 !/.gitignore
 !/.gitattributes
@@ -6,6 +6,7 @@
 !/package.json
 !/package-lock.json
 !/android/
+!/tv/
 !/windows/
 !/shared/
 !/.github/

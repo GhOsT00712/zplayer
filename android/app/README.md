@@ -1,4 +1,38 @@
-# Build ZPLAYER for Android
+# ZPLAYER for Android
+
+## Set up the downloaded app
+
+Use these steps if you installed the phone APK from the
+[releases page](https://github.com/GhOsT00712/zplayer/releases/latest). To build the app yourself,
+skip to [Build ZPLAYER for Android](#build-zplayer-for-android).
+
+You need a 64-bit ARM phone with Android 7 or newer, a Spotify Premium account, and the Spotify app
+installed and signed in on the phone.
+
+1. Open the [Spotify Developer Dashboard](https://developer.spotify.com/dashboard) and create an app,
+   or open the one you made for ZPLAYER on Windows. Make sure **Web API** and **Android** are ticked.
+2. Add this redirect URI exactly:
+
+   ```text
+   io.zplayer.android://callback
+   ```
+
+3. Under **Android packages**, add this package name and SHA-1 fingerprint, then save:
+
+   ```text
+   io.zplayer.android
+   8B:11:F4:1A:52:8E:8B:BF:E7:DE:81:C5:EF:83:13:2A:12:43:E6:B6
+   ```
+
+4. If you'll listen with a different Spotify account than the one that owns the developer app, add
+   it under **User Management**.
+5. Copy the app's **Client ID**, enter it on ZPLAYER's sign-in screen and approve access.
+
+If ZPLAYER says "Spotify doesn't recognise this app", check the package name and fingerprint in
+step 3. The fingerprint is for the APKs on the releases page; an APK you build yourself has a
+different one.
+
+## Build ZPLAYER for Android
 
 The Tauri v2 app packages the phone UI from `../frontend`. The app reads your
 library through the Spotify Web API and controls playback through the Spotify Android app.
@@ -15,7 +49,7 @@ library through the Spotify Web API and controls playback through the Spotify An
   (`../frontend/src/platform/android.ts`). It closes up next, then now playing, then the page;
   on home it leaves the app; on the lock screen it does nothing.
 
-## Build and install
+### Build and install
 
 Install Node.js 22.12 or newer, JDK 17 or newer, Android SDK Platform 37,
 Android platform tools, NDK `29.0.14206865`, and Rust with the
@@ -41,7 +75,7 @@ the last several years). Tauri links the Rust library in with a symbolic link, w
 allows in Developer Mode; without it, the script copies the library in and runs Gradle itself.
 For an x86_64 emulator, run `npx tauri android build --apk --debug --target x86_64` instead.
 
-## Signed release APK
+### Signed release APK
 
 A release APK must be signed with your own key. Create a keystore once and keep it (and its passwords)
 outside Git; if you lose it, nobody can update an installed app.
@@ -65,7 +99,7 @@ Run `npm run apk:release --workspace zplayer-android-app` from the repository ro
 key's SHA-1 (`keytool -list -v -keystore <file>`) with package `io.zplayer.android` in the Spotify
 dashboard. A release-signed APK cannot be installed over a debug-signed one; uninstall first.
 
-## Connect Spotify
+### Connect Spotify to your own build
 
 Install and sign into Spotify on the phone. Use a Spotify Premium account and a
 Spotify developer app with the Web API enabled. Add `io.zplayer.android://callback`

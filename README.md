@@ -3,7 +3,7 @@
 ZPLAYER is a Spotify player with apps for Windows, Android phones and Android TV built with Tauri v2 and React.
 
 - [Windows setup and build](windows/README.md)
-- [Android setup and build](android/app/README.md)
+- [Android setup and build](android/app/README.md), including [Spotify setup for the downloaded app](android/app/README.md#set-up-the-downloaded-app)
 - [Android TV setup and pairing](tv/README.md)
 - [Android browser preview](android/README.md)
 

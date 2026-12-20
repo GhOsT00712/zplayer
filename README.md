@@ -42,4 +42,4 @@ per Client ID in Development Mode. Android also needs the [App Remote SDK from S
 
 ## Distributing builds
 
-Attach signed Android phone and TV APKs and a Windows installer to a [GitHub Release](https://docs.github.com/en/repositories/releasing-projects-on-github/about-releases) when they are ready to distribute. Keep signing keys and build outputs outside Git. The Android build commands above produce debug APKs. Pushing a version tag builds all three release packages and checksums in GitHub Actions.
+Attach signed Android phone and TV APKs and a Windows installer to a [GitHub Release](https://docs.github.com/en/repositories/releasing-projects-on-github/about-releases) when they are ready to distribute. Keep signing keys and build outputs outside Git. The Android build commands above produce debug APKs. Every push to `main` builds all three release packages and checksums in GitHub Actions and publishes them as a new release.

@@ -1,47 +1,92 @@
-# Builds the Windows installer and signed phone and TV APKs when a version tag is pushed, then
-# attaches them to a DRAFT GitHub release. Review the draft and press Publish.
+# Publishes a release for every push to main: builds the Windows installer and signed phone and TV
+# APKs, then creates the version tag and a PUBLIC GitHub release together once every build passes.
 #
-#   git tag v0.3.0 && git push origin v0.3.0
+# The version is the next patch after the newest v* tag. For a bigger jump, raise the version in the
+# tauri.conf.json files and the next release uses it. The version is written into the apps during the
+# build only; nothing is committed back.
 #
 # Before the first run, add four repository secrets for the Android signing key (PowerShell):
 #   [Convert]::ToBase64String([IO.File]::ReadAllBytes("$env:USERPROFILE\.zplayer\zplayer-release.jks")) | gh secret set ANDROID_KEYSTORE_BASE64
 #   gh secret set ANDROID_KEYSTORE_PASSWORD
 #   gh secret set ANDROID_KEY_ALIAS
 #   gh secret set ANDROID_KEY_PASSWORD
-# The tag must match the app version (tauri.conf.json). The APK's certificate SHA-1 is printed in the log.
+# The APK's certificate SHA-1 is printed in the log.
 name: release
 
 on:
   push:
-    tags: ['v*']
+    branches: [main]
   workflow_dispatch:
     inputs:
       tag:
-        description: 'Existing tag to build, for example v0.3.0'
+        description: 'Existing tag to rebuild, for example v0.3.0'
         required: true
 
 permissions:
   contents: write
 
-env:
-  TAG: ${{ github.event.inputs.tag || github.ref_name }}
+# One at a time, so two runs cannot pick the same version. A newer push replaces a waiting run.
+concurrency:
+  group: release
+  cancel-in-progress: false
 
 jobs:
+  version:
+    runs-on: ubuntu-latest
+    outputs:
+      tag: ${{ steps.pick.outputs.tag }}
+      sha: ${{ steps.pick.outputs.sha }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.tag && format('refs/tags/{0}', inputs.tag) || github.sha }}
+          fetch-depth: 0
+      - name: Pick the version
+        id: pick
+        env:
+          INPUT_TAG: ${{ inputs.tag }}
+        run: |
+          semver='^v[0-9]+\.[0-9]+\.[0-9]+$'
+          if [ -n "$INPUT_TAG" ]; then
+            tag="$INPUT_TAG"
+          else
+            latest=$(git tag -l | grep -E "$semver" | sort -V | tail -1 || true)
+            if [ -n "$latest" ] && git merge-base --is-ancestor HEAD "$latest"; then
+              echo "This commit is already released in $latest"; exit 1
+            fi
+            app=v$(jq -r .version {windows,android,tv}/app/src-tauri/tauri.conf.json | sort -V | tail -1)
+            if [ -z "$latest" ]; then
+              tag="$app"
+            else
+              next="${latest%.*}.$(( ${latest##*.} + 1 ))"
+              tag=$(printf '%s\n' "$next" "$app" | sort -V | tail -1)
+            fi
+          fi
+          [[ "$tag" =~ $semver ]] || { echo "Bad version tag: $tag"; exit 1; }
+          echo "Releasing $tag"
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+          echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+
   windows:
+    needs: version
+    env:
+      TAG: ${{ needs.version.outputs.tag }}
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
-        with: { ref: '${{ env.TAG }}' }
+        with: { ref: '${{ needs.version.outputs.sha }}' }
       - uses: actions/setup-node@v4
         with: { node-version: 22, cache: npm }
       - uses: dtolnay/rust-toolchain@stable
       - uses: Swatinem/rust-cache@v2
         with: { workspaces: 'windows/app/src-tauri -> target' }
-      - name: Check the tag matches the app version
+      - name: Write the version into the app
         shell: bash
         run: |
-          v=$(node -p "require('./windows/app/src-tauri/tauri.conf.json').version")
-          [ "v$v" = "$TAG" ] || { echo "Tag $TAG does not match app version $v"; exit 1; }
+          for f in windows/app/src-tauri/tauri.conf.json; do
+            jq --arg v "${TAG#v}" '.version = $v' "$f" > "$RUNNER_TEMP/conf.json"
+            cp "$RUNNER_TEMP/conf.json" "$f"
+          done
       - run: npm ci
       - run: npm run build:windows
       - name: Stage the installer
@@ -54,10 +99,13 @@ jobs:
         with: { name: windows, path: dist/*, if-no-files-found: error }
 
   android:
+    needs: version
+    env:
+      TAG: ${{ needs.version.outputs.tag }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-        with: { ref: '${{ env.TAG }}' }
+        with: { ref: '${{ needs.version.outputs.sha }}' }
       - uses: actions/setup-node@v4
         with: { node-version: 22, cache: npm }
       - uses: actions/setup-java@v4
@@ -80,12 +128,13 @@ jobs:
           f=android/app/src-tauri/gen/android/app/libs/spotify-app-remote-release-0.8.0.aar
           curl -fsSL -o "$f" https://github.com/spotify/android-sdk/releases/download/v0.8.0-appremote_v2.1.0-auth/spotify-app-remote-release-0.8.0.aar
           echo "b5a6dd880eaf01f63a871cba9ef7af77c341f8a94ffc8fdf2e9021f9a9d4c198  $f" | sha256sum -c -
-      - name: Check the tag matches the app version
+      - name: Write the version into the app
+        shell: bash
         run: |
-          v=$(node -p "require('./android/app/src-tauri/tauri.conf.json').version")
-          [ "v$v" = "$TAG" ] || { echo "Tag $TAG does not match app version $v"; exit 1; }
-          tv=$(node -p "require('./tv/app/src-tauri/tauri.conf.json').version")
-          [ "v$tv" = "$TAG" ] || { echo "Tag $TAG does not match TV version $tv"; exit 1; }
+          for f in {android,tv}/app/src-tauri/tauri.conf.json; do
+            jq --arg v "${TAG#v}" '.version = $v' "$f" > "$RUNNER_TEMP/conf.json"
+            cp "$RUNNER_TEMP/conf.json" "$f"
+          done
       - name: Signing key
         env:
           KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
@@ -120,7 +169,9 @@ jobs:
         with: { name: android, path: dist/*, if-no-files-found: error }
 
   release:
-    needs: [windows, android]
+    needs: [version, windows, android]
+    env:
+      TAG: ${{ needs.version.outputs.tag }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/download-artifact@v4
@@ -128,13 +179,18 @@ jobs:
       - name: Checksums
         working-directory: dist
         run: sha256sum ZPLAYER_* > SHA256SUMS.txt && cat SHA256SUMS.txt
-      - name: Draft release
+      - name: Publish release
         env:
           GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          SHA: ${{ needs.version.outputs.sha }}
+          REBUILD: ${{ inputs.tag }}
         run: |
-          if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+          if draft=$(gh release view "$TAG" --json isDraft --jq .isDraft 2>/dev/null); then
+            [ "$draft" = false ] || { echo "A draft for $TAG already exists. Publish or delete it, then run again."; exit 1; }
             echo "Release $TAG already exists. Keeping its uploaded assets."
             exit 0
           fi
-          gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --draft --verify-tag \
-            --title "ZPLAYER ${TAG#v}" --generate-notes dist/*
+          # A rebuilt old tag must not become the "latest" release.
+          if [ -n "$REBUILD" ]; then opts=(--verify-tag --latest=false); else opts=(--target "$SHA" --latest); fi
+          gh release create "$TAG" "${opts[@]}" --title "ZPLAYER ${TAG#v}" --generate-notes dist/*

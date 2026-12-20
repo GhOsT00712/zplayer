@@ -16,6 +16,7 @@ export interface SignInForm {
   /** SHA-1 of this APK's signing certificate, when the phone could read it. */
   sha1?: string;
   openDashboard?: () => Promise<void>;
+  readClipboard?: () => string;
 }
 
 /** Signed out. Without the Spotify app installed, it says so and offers its store page instead. */
@@ -27,15 +28,16 @@ export function SignedOutScreen({ spotifyInstalled, reconnect, onConnect, onGetS
   onGetSpotify: () => void;
   form?: SignInForm;
 }) {
+  const [dashboardOpened, setDashboardOpened] = useState(false);
   return <TextPage title={<Wordmark />}>
     {spotifyInstalled
       ? <>
           <Section title={reconnect ? 'connect spotify again' : 'connect spotify'}>
             {reconnect && <p>ZPLAYER now lets you like songs, which Spotify needs one more permission for. Connect again to turn it on.</p>}
             <p>ZPLAYER plays your music through the Spotify app on this phone. Sign in with Spotify to start; full control needs Premium.</p>
-            {form ? <ConnectForm form={form} /> : <ActionButton icon={<PlusIcon />} label="connect" onClick={onConnect} />}
+            {form ? <ConnectForm form={form} dashboardOpened={dashboardOpened} /> : <ActionButton icon={<PlusIcon />} label="connect" onClick={onConnect} />}
           </Section>
-          {form && <Setup form={form} />}
+          {form && <Setup form={form} onDashboard={() => setDashboardOpened(true)} />}
         </>
       : <Section title="get spotify first">
           <p>ZPLAYER plays your music through the Spotify app, and it isn't on this phone yet. Install it, sign in, then come back.</p>
@@ -46,16 +48,17 @@ export function SignedOutScreen({ spotifyInstalled, reconnect, onConnect, onGetS
 
 const infoOf = (form: SignInForm): SetupInfo => ({ platform: 'android', redirectUri: form.redirectUri || ANDROID_REDIRECT, sha1: form.sha1 });
 
-function ConnectForm({ form }: { form: SignInForm }) {
+function ConnectForm({ form, dashboardOpened }: { form: SignInForm; dashboardOpened: boolean }) {
   const [note, setNote] = useState('');
   const info = infoOf(form);
   const problem = form.cause !== undefined ? explainSignInError(form.cause, info) : form.error;
 
-  // Back from the dashboard (the app comes to the front again): fill in a copied Client ID.
-  const paste = useClipboardClientId(!form.clientId.trim() && !form.busy, id => {
+  // Back from the dashboard (the app comes to the front again): fill in a copied Client ID. Not on
+  // every return to the app, because Android tells the user each time an app reads the clipboard.
+  const paste = useClipboardClientId(dashboardOpened && !form.clientId.trim() && !form.busy, id => {
     form.setClientId(id);
     setNote('Client ID filled in from the clipboard. Tap connect to test it.');
-  });
+  }, form.readClipboard);
   const pasteNow = () => void paste().then(id => {
     setNote(id ? 'Client ID pasted. Tap connect to test it.'
       : "No Client ID on the clipboard yet. Copy it from your app's page in the dashboard, or long-press the box and paste.");
@@ -91,7 +94,7 @@ function ConnectForm({ form }: { form: SignInForm }) {
   </>;
 }
 
-function Setup({ form }: { form: SignInForm }) {
+function Setup({ form, onDashboard }: { form: SignInForm; onDashboard: () => void }) {
   const guide = setupGuide(infoOf(form));
   // Already set up (a Client ID is remembered) and nothing failed: keep the steps one tap away.
   const [open, setOpen] = useState(!form.clientId.trim());
@@ -101,7 +104,7 @@ function Setup({ form }: { form: SignInForm }) {
     <Section title="set up spotify">
       {opened
         ? <SetupSteps steps={guide.steps} onCopy={copyText}
-            onOpenDashboard={openDashboard ? () => void openDashboard().catch(() => {}) : undefined} />
+            onOpenDashboard={openDashboard ? () => { onDashboard(); void openDashboard().catch(() => {}); } : undefined} />
         : <button type="button" className="text-link" onClick={() => setOpen(true)}>show the setup steps</button>}
     </Section>
     <Section title="one client id everywhere">

@@ -21,6 +21,8 @@ declare global {
       installed(): boolean; connect(clientId: string): void; disconnect(): void; refreshState(): void;
       /** SHA-1 of this APK's signing certificate for the dashboard (AA:BB:...), or empty. Missing on older builds. */
       signingSha1?(): string;
+      /** The clipboard's text, which the webview won't give the page. Missing on older builds. */
+      clipboardText?(): string;
       play(uri: string): void; playAt(contextUri: string, index: number): void;
       playTracks(tracksJson: string, fromQueue: boolean, source: string): void;
       pause(): void; resume(): void; next(): void; previous(): void; seek(positionMs: number): void;

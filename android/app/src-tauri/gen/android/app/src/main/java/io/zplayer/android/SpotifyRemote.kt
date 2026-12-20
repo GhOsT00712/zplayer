@@ -1,6 +1,8 @@
 package io.zplayer.android
 
 import android.app.Activity
+import android.content.ClipboardManager
+import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.content.pm.Signature
@@ -69,6 +71,15 @@ class SpotifyRemote(private val activity: Activity, private val webView: WebView
     val current = signatures?.lastOrNull()
     if (current == null) "" else MessageDigest.getInstance("SHA-1").digest(current.toByteArray())
       .joinToString(":") { "%02X".format(it) }
+  } catch (_: Exception) { "" }
+
+  /**
+   * Guided setup: the text on the clipboard, for a copied Client ID. Android's webview doesn't let
+   * the page read it. Empty if there is none, or ZPLAYER isn't in front (Android then refuses).
+   */
+  @JavascriptInterface fun clipboardText(): String = try {
+    val clipboard = activity.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+    clipboard.primaryClip?.takeIf { it.itemCount > 0 }?.getItemAt(0)?.text?.toString() ?: ""
   } catch (_: Exception) { "" }
 
   @JavascriptInterface fun connect(clientId: String) {

@@ -137,6 +137,7 @@ export function App({ runtime }: { runtime: Runtime }) {
   const sha1 = useMemo(() => { try { return window.ZpRemote?.signingSha1?.() || undefined; } catch { return undefined; } }, []);
   const form: SignInForm | undefined = inTauri ? {
     clientId, setClientId, busy: account.busy, redirectUri, sha1, openDashboard: account.openDashboard,
+    readClipboard: () => window.ZpRemote?.clipboardText?.() ?? '',
     error: account.status.kind === 'signed-out' ? account.status.error : undefined,
     cause: account.status.kind === 'signed-out' ? account.status.cause : undefined,
     connect: () => {

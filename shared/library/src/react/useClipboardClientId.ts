@@ -1,10 +1,14 @@
 import { useCallback, useEffect, useRef } from 'react';
 import { findClientId } from '../core/setup';
 
+/** Reads the clipboard's text. Android's webview refuses to, so the phone app passes its own. */
+export type ClipboardReader = () => string | Promise<string>;
+const readWebClipboard: ClipboardReader = () => navigator.clipboard.readText();
+
 /** The Client ID on the clipboard, or undefined when there is none or the clipboard can't be read. */
-export async function readClipboardClientId(): Promise<string | undefined> {
+export async function readClipboardClientId(read: ClipboardReader = readWebClipboard): Promise<string | undefined> {
   try {
-    return findClientId(await navigator.clipboard.readText());
+    return findClientId(await read());
   } catch {
     return undefined; // not allowed here, or the webview doesn't support reading it
   }
@@ -15,12 +19,14 @@ export async function readClipboardClientId(): Promise<string | undefined> {
  * empty), look on the clipboard each time they come back to the app and hand over a Client ID if
  * one is there. `paste` reads it on a button press, which webviews allow more readily.
  */
-export function useClipboardClientId(watching: boolean, onFound: (clientId: string) => void) {
+export function useClipboardClientId(watching: boolean, onFound: (clientId: string) => void, read?: ClipboardReader) {
   const found = useRef(onFound);
   found.current = onFound;
+  const reader = useRef(read);
+  reader.current = read;
 
   const paste = useCallback(async () => {
-    const id = await readClipboardClientId();
+    const id = await readClipboardClientId(reader.current);
     if (id) found.current(id);
     return id;
   }, []);

@@ -19,6 +19,7 @@ use zplayer_spotify_auth::{
 pub use zplayer_spotify_auth::Auth;
 
 const REDIRECT: &str = "http://127.0.0.1:17654/callback";
+const DASHBOARD: &str = "https://developer.spotify.com/dashboard";
 
 struct KeyringStore;
 
@@ -175,6 +176,14 @@ pub async fn spotify_sdk_token(auth: State<'_, Auth>) -> Result<String, Failure>
     auth.access(None)
         .await?
         .ok_or_else(|| Failure::local("Connect your Spotify account first."))
+}
+
+/// Guided setup: opens the Spotify Developer Dashboard. The address is fixed here, never taken from the page.
+#[tauri::command]
+pub fn open_spotify_dashboard(app: AppHandle) -> Result<(), Failure> {
+    app.opener()
+        .open_url(DASHBOARD, None::<&str>)
+        .map_err(|_| Failure::local("Could not open the Spotify dashboard in your browser."))
 }
 
 #[tauri::command]

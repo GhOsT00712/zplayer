@@ -17,4 +17,5 @@ export const tauriAuth: AuthPort & { clientId: () => Promise<string | null> } = 
   signOut: () => invoke<void>('auth_logout'),
   scopes: () => invoke<string[]>('auth_scopes'),
   clientId: () => invoke<string | null>('auth_client_id'),
+  openDashboard: () => invoke<void>('open_spotify_dashboard'),
 };

@@ -175,7 +175,8 @@ export function App({ engine, environment }: { engine: SdkEngine & PlaybackEngin
         ? <DiagnosticsPage snapshot={snapshot} environment={environment} onBack={() => setSignedOutDiagnostics(false)} />
         : <SignedOutPage settings={account.settings} signIn={account.signIn} busy={account.busy || busy} action={action}
             reason={account.status.kind === 'signed-out' ? account.status.error ?? snapshot.reason : undefined}
-            reconnect={reconnect} onDiagnostics={() => setSignedOutDiagnostics(true)} />}
+            cause={account.status.kind === 'signed-out' ? account.status.cause : undefined}
+            reconnect={reconnect} onDiagnostics={() => setSignedOutDiagnostics(true)} openDashboard={account.openDashboard} />}
       </Route>
       {notice && <p className="toast" role="alert">{notice}</p>}
     </Shell>{windowControls}</>;

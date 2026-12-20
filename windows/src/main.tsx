@@ -20,6 +20,7 @@ const auth: AuthPort = {
   signIn: clientId => engine.signIn(clientId),
   signOut: () => engine.signOut(),
   scopes: () => engine.scopes(),
+  openDashboard: () => engine.openDashboard(),
 };
 const root = createRoot(document.getElementById('root')!);
 root.render(<Shell><Route visible><StartingPage /></Route></Shell>);

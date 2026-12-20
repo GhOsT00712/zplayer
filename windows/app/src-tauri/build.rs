@@ -9,6 +9,7 @@ fn main() {
             "spotify_sdk_token",
             "spotify_api",
             "spotify_open_source",
+            "open_spotify_dashboard",
             "loopback_bootstrap",
         ]),
     ))

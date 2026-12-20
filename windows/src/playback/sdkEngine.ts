@@ -135,6 +135,11 @@ export class SdkEngine implements PlaybackEngine {
     return invoke('spotify_open_source', { url });
   }
 
+  /** Guided setup: the Spotify Developer Dashboard in the system browser. */
+  openDashboard(): Promise<void> {
+    return invoke('open_spotify_dashboard');
+  }
+
   settings(): Promise<{ clientId: string; redirectUri: string }> {
     return invoke('auth_settings');
   }

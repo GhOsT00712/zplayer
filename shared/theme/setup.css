@@ -1,0 +1,11 @@
+/* ---------- guided spotify setup ---------- */
+.setup-steps { margin: 0 0 var(--s3); padding-left: 1.4em; max-width: 760px; color: var(--text-2); }
+.setup-steps li { margin-bottom: var(--s2); }
+.setup-steps li::marker { color: var(--text-2); }
+.setup-steps p, .setup-note p { margin: 0 0 6px; }
+.setup-note { max-width: 760px; }
+.setup-value { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px var(--s2); padding: 6px 0; border-bottom: 1px solid var(--line); }
+.setup-label { flex: 0 0 auto; min-width: 150px; color: var(--text-2); font-size: 13px; }
+.setup-code { flex: 1 1 220px; min-width: 0; font: 13px/1.5 ui-monospace, "Cascadia Mono", Consolas, monospace; color: var(--text); overflow-wrap: anywhere; user-select: all; }
+.setup-copy { flex: none; font-size: 17px; }
+.setup-hint { color: var(--text-2); font-size: 13px; max-width: 620px; }

@@ -22,7 +22,7 @@ import { MusicHub } from './screens/MusicHub';
 import { PlaylistPage } from './screens/PlaylistPage';
 import { SearchHub } from './screens/SearchHub';
 import { SettingsPage } from './screens/SettingsPage';
-import { SignedOutScreen } from './screens/SignedOutScreen';
+import { SignedOutScreen, type SignInForm } from './screens/SignedOutScreen';
 
 /** What main.tsx wires up: the Spotify app and Web API in the Android app, fake data in a browser. */
 export interface Runtime {
@@ -126,12 +126,20 @@ export function App({ runtime }: { runtime: Runtime }) {
   // sign-in form (Android app): the Client ID is remembered so it isn't typed twice
   const [clientId, setClientId] = useState(() => { try { return localStorage.getItem(CLIENT_KEY) ?? ''; } catch { return ''; } });
   const readSettings = account.settings;
+  const [redirectUri, setRedirectUri] = useState<string>();
   useEffect(() => {
-    if (inTauri) void readSettings().then(settings => { if (settings.clientId) setClientId(previous => previous || settings.clientId); }, () => {});
+    if (inTauri) void readSettings().then(settings => {
+      if (settings.clientId) setClientId(previous => previous || settings.clientId);
+      setRedirectUri(settings.redirectUri);
+    }, () => {});
   }, [readSettings]);
-  const form = inTauri ? {
-    clientId, setClientId, busy: account.busy,
+  // guided setup: the dashboard needs this APK's SHA-1, which differs for an APK you build yourself
+  const sha1 = useMemo(() => { try { return window.ZpRemote?.signingSha1?.() || undefined; } catch { return undefined; } }, []);
+  const form: SignInForm | undefined = inTauri ? {
+    clientId, setClientId, busy: account.busy, redirectUri, sha1, openDashboard: account.openDashboard,
+    readClipboard: () => window.ZpRemote?.clipboardText?.() ?? '',
     error: account.status.kind === 'signed-out' ? account.status.error : undefined,
+    cause: account.status.kind === 'signed-out' ? account.status.cause : undefined,
     connect: () => {
       try { localStorage.setItem(CLIENT_KEY, clientId.trim()); } catch { /* storage unavailable */ }
       void account.signIn(clientId.trim());

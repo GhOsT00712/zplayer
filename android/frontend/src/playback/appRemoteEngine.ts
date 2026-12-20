@@ -2,7 +2,7 @@
 // SpotifyRemote.kt (see ../../../app/src-tauri/gen/android/...) exposes window.ZpRemote and calls
 // window.zpRemoteEvent; this wraps both as a PlaybackEngine. Likes do not go through here: they use
 // the Web API (core like.ts), the same path as Windows.
-import { mapSong, type PlaybackEngine, type PlaybackState, type RepeatMode, type Song, type Transport } from '@zplayer/library';
+import { mapSong, unknownAppFix, type PlaybackEngine, type PlaybackState, type RepeatMode, type Song, type Transport } from '@zplayer/library';
 
 /** What SpotifyRemote.kt sends (window.zpRemoteEvent). */
 interface RemoteTrack { uri: string; name: string; artist: string; artists: string; album: string; albumUri: string; durationMs: number; image: string; isEpisode: boolean }
@@ -19,6 +19,10 @@ declare global {
     /** Set by MainActivity.kt / SpotifyRemote.kt: the Spotify app's player. */
     ZpRemote?: {
       installed(): boolean; connect(clientId: string): void; disconnect(): void; refreshState(): void;
+      /** SHA-1 of this APK's signing certificate for the dashboard (AA:BB:...), or empty. Missing on older builds. */
+      signingSha1?(): string;
+      /** The clipboard's text, which the webview won't give the page. Missing on older builds. */
+      clipboardText?(): string;
       play(uri: string): void; playAt(contextUri: string, index: number): void;
       playTracks(tracksJson: string, fromQueue: boolean, source: string): void;
       pause(): void; resume(): void; next(): void; previous(): void; seek(positionMs: number): void;
@@ -40,7 +44,7 @@ export function remoteMessage(code: string, message: string) {
     case 'UserNotAuthorizedException': return "ZPLAYER isn't allowed to control the Spotify app yet. Play a song to be asked again.";
     case 'AuthorizationCancelled': return "You didn't allow ZPLAYER in Spotify. Play a song to be asked again.";
     case 'AuthorizationFailed': return message === 'INVALID_APP_ID' || /package|fingerprint|sha/i.test(message)
-      ? "Spotify doesn't recognise this app. Check the Android package io.zplayer.android and its SHA-1 in the Spotify dashboard."
+      ? unknownAppFix(window.ZpRemote?.signingSha1?.())
       : `Spotify couldn't allow ZPLAYER (${message || 'unknown error'}).`;
     case 'OfflineModeException': return 'The Spotify app is in offline mode.';
     case 'NotConnected': return 'Not connected to the Spotify app yet.';

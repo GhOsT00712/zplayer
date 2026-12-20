@@ -28,6 +28,7 @@ pub fn run() {
             auth::connect_tv,
             auth::auth_logout,
             auth::spotify_api,
+            auth::open_spotify_dashboard,
         ])
         .setup(|app| {
             let handle = app.handle().clone();

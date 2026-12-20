@@ -15,6 +15,7 @@
     "allow-auth-client-id",
     "allow-auth-login",
     "allow-auth-logout",
-    "allow-spotify-api"
+    "allow-spotify-api",
+    "allow-open-spotify-dashboard"
   ]
 }

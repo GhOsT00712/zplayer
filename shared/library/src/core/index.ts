@@ -11,3 +11,4 @@ export { shouldSyncOnForeground } from './sync/syncLibrary';
 export * from './paging';
 export { idleState, type PlaybackEngine, type PlaybackState } from './playback/engine';
 export { createConnectEngine } from './playback/connectEngine';
+export * from './setup';

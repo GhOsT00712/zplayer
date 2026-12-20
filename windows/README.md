@@ -20,18 +20,40 @@ app can remote-control another Spotify device.
 
 ## Set up Spotify (once)
 
+ZPLAYER's first screen walks you through this. **Open the Spotify dashboard** opens the page in your
+browser, each value has a **copy** button, and when you come back with the Client ID copied,
+ZPLAYER fills it in. The same steps, if you'd rather follow them here:
+
 1. Open the [Spotify Developer Dashboard](https://developer.spotify.com/dashboard) and create an app
-   (Development Mode is fine). Tick **Web API** and **Web Playback SDK**.
-2. Add this redirect URI exactly, then save:
+   (Development Mode is fine), or open the one you already made for ZPLAYER on your phone.
+2. Add this redirect URI exactly:
 
    ```text
    http://127.0.0.1:17654/callback
    ```
 
-3. If you'll listen with a different Spotify account than the one that owns the developer app, add
-   it under **User Management**.
-4. Copy the app's **Client ID**. ZPLAYER asks for it on its first screen. You can also set the
+3. Tick **Web API** and **Web Playback SDK**, then save.
+4. If you'll listen with a different Spotify account than the one that owns the developer app, add
+   its name and email under **User Management**. Spotify allows 5 people per app in Development Mode,
+   so each person beyond that needs their own app and Client ID.
+5. Copy the app's **Client ID** (not the client secret) and press **connect**. You can also set the
    environment variable `SPOTIFY_CLIENT_ID` before starting the app to fill it in.
+
+After you approve access in the browser, ZPLAYER makes one test call to Spotify before it loads your
+library, so setup problems show on the sign-in screen with the fix:
+
+| Spotify says | What to fix |
+| --- | --- |
+| "Invalid redirect URI" in the browser | Add the redirect URI in step 2 exactly, and save. |
+| "Invalid client" in the browser, or ZPLAYER says it doesn't recognise the Client ID | Copy the Client ID again from the app's page. |
+| ZPLAYER says the account isn't added to your developer app | Add that account under **User Management** (step 4). |
+
+### One Client ID for Windows and your phone
+
+One developer app can serve both. In the same app, also tick **Android**, add the phone's redirect
+URI `io.zplayer.android://callback`, and under **Android packages** add `io.zplayer.android` with the
+SHA-1 from [the Android setup](../android/app/README.md#set-up-the-downloaded-app). Then enter the
+same Client ID on the phone. The TV signs in through the phone, so it needs nothing more.
 
 Your Client ID and Spotify sign-in are saved in Windows Credential Manager (as `io.zplayer.desktop`).
 **Sign out** in settings removes them.

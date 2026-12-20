@@ -36,6 +36,8 @@ fn main() {
                 // and the top bars drag the window (see WindowControls in src/theme/Controls.tsx).
                 .decorations(false)
                 .shadow(true)
+                // Guided setup reads a copied Client ID; without this WebView2 asks for permission first.
+                .enable_clipboard_access()
                 .on_navigation(allow_navigation)
                 .on_new_window(|_, _| NewWindowResponse::Deny)
                 .build()?;

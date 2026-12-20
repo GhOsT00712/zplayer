@@ -4,8 +4,8 @@ mod auth;
 mod origin;
 
 use auth::{
-    auth_login, auth_logout, auth_restore, auth_scopes, auth_settings, spotify_api, spotify_open_source,
-    spotify_sdk_token,
+    auth_login, auth_logout, auth_restore, auth_scopes, auth_settings, open_spotify_dashboard, spotify_api,
+    spotify_open_source, spotify_sdk_token,
 };
 use origin::{allow_navigation, loopback_bootstrap};
 use tauri::{webview::NewWindowResponse, WebviewUrl, WebviewWindowBuilder};
@@ -24,6 +24,7 @@ fn main() {
             spotify_sdk_token,
             spotify_api,
             spotify_open_source,
+            open_spotify_dashboard,
             loopback_bootstrap
         ])
         .setup(|app| {

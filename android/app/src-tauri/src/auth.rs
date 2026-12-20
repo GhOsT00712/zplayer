@@ -22,6 +22,7 @@ use zplayer_spotify_auth::{
 };
 
 pub const REDIRECT: &str = "io.zplayer.android://callback";
+const DASHBOARD: &str = "https://developer.spotify.com/dashboard";
 /// Optional: build with SPOTIFY_CLIENT_ID set to fill in the Client ID on the sign-in screen.
 const BUILT_IN_CLIENT_ID: Option<&str> = option_env!("SPOTIFY_CLIENT_ID");
 
@@ -216,6 +217,15 @@ pub async fn connect_tv(handle: AppHandle, app: State<'_, Android>) -> Result<()
         plugin.0.run_mobile_plugin_async("sendCode", serde_json::json!({"client":client,"code":code})).await
             .map_err(|e| Failure::local(e.to_string()))
     }
+}
+
+/// Guided setup: opens the Spotify Developer Dashboard. The address is fixed here, never taken from the page.
+#[tauri::command]
+pub fn open_spotify_dashboard(handle: AppHandle) -> Result<(), Failure> {
+    handle
+        .opener()
+        .open_url(DASHBOARD, None::<&str>)
+        .map_err(|_| Failure::local("Could not open the Spotify dashboard in the browser."))
 }
 
 #[tauri::command]

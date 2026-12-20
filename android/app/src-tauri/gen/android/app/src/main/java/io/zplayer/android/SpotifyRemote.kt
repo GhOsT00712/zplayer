@@ -2,6 +2,9 @@ package io.zplayer.android
 
 import android.app.Activity
 import android.content.Intent
+import android.content.pm.PackageManager
+import android.content.pm.Signature
+import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import android.webkit.JavascriptInterface
@@ -20,6 +23,7 @@ import com.spotify.sdk.android.auth.AuthorizationRequest
 import com.spotify.sdk.android.auth.AuthorizationResponse
 import org.json.JSONObject
 import org.json.JSONArray
+import java.security.MessageDigest
 
 /**
  * Playback through the Spotify app (A4 step 2), using Spotify's App Remote SDK 0.8.0.
@@ -48,6 +52,24 @@ class SpotifyRemote(private val activity: Activity, private val webView: WebView
   private var isPlaying = false
 
   @JavascriptInterface fun installed(): Boolean = SpotifyAppRemote.isSpotifyInstalled(activity)
+
+  /**
+   * Guided setup: the SHA-1 of the certificate this APK is signed with, as the Spotify dashboard
+   * wants it under Android packages (AA:BB:...). Empty if Android won't say.
+   */
+  @JavascriptInterface fun signingSha1(): String = try {
+    val signatures: Array<Signature>? = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+      val info = activity.packageManager.getPackageInfo(activity.packageName, PackageManager.GET_SIGNING_CERTIFICATES).signingInfo
+      if (info == null) null else if (info.hasMultipleSigners()) info.apkContentsSigners else info.signingCertificateHistory
+    } else {
+      @Suppress("DEPRECATION")
+      activity.packageManager.getPackageInfo(activity.packageName, PackageManager.GET_SIGNATURES).signatures
+    }
+    // signingCertificateHistory lists the oldest certificate first; the current one is last
+    val current = signatures?.lastOrNull()
+    if (current == null) "" else MessageDigest.getInstance("SHA-1").digest(current.toByteArray())
+      .joinToString(":") { "%02X".format(it) }
+  } catch (_: Exception) { "" }
 
   @JavascriptInterface fun connect(clientId: String) {
     this.clientId = clientId

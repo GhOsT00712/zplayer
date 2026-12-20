@@ -36,7 +36,9 @@ the platform prerequisites, run `npm run build:android` or `npm run build:tv` fo
 
 The ignore rules exclude dependency folders, generated bindings and build output, SDK downloads, local machine settings, credentials, signing keys, workspace notes, the original proof of concept, and design screenshots.
 
-Each developer supplies their Spotify Client ID at sign-in. Android also needs the [App Remote SDK from Spotify](https://github.com/spotify/android-sdk/releases/tag/v0.8.0-appremote_v2.1.0-auth) and a Spotify dashboard entry for the app's signing certificate.
+Each person supplies the Client ID of their own Spotify developer app at sign-in; the sign-in screens
+walk through getting one, and one Client ID covers both Windows and the phone. Spotify allows 5 people
+per Client ID in Development Mode. Android also needs the [App Remote SDK from Spotify](https://github.com/spotify/android-sdk/releases/tag/v0.8.0-appremote_v2.1.0-auth) and a Spotify dashboard entry for the app's signing certificate.
 
 ## Distributing builds
 

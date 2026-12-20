@@ -9,15 +9,21 @@ skip to [Build ZPLAYER for Android](#build-zplayer-for-android).
 You need a 64-bit ARM phone with Android 7 or newer, a Spotify Premium account, and the Spotify app
 installed and signed in on the phone.
 
+ZPLAYER's sign-in screen walks you through this. **Open the Spotify dashboard** opens the page in
+your browser, each value has a **copy** button, and the SHA-1 shown is the one of the APK you
+installed. When you come back with the Client ID copied, ZPLAYER fills it in, or tap **paste**. The
+same steps, if you'd rather follow them here:
+
 1. Open the [Spotify Developer Dashboard](https://developer.spotify.com/dashboard) and create an app,
-   or open the one you made for ZPLAYER on Windows. Make sure **Web API** and **Android** are ticked.
+   or open the one you made for ZPLAYER on Windows.
 2. Add this redirect URI exactly:
 
    ```text
    io.zplayer.android://callback
    ```
 
-3. Under **Android packages**, add this package name and SHA-1 fingerprint, then save:
+3. Tick **Web API** and **Android**. Under **Android packages**, add this package name and SHA-1
+   fingerprint, then save:
 
    ```text
    io.zplayer.android
@@ -25,12 +31,29 @@ installed and signed in on the phone.
    ```
 
 4. If you'll listen with a different Spotify account than the one that owns the developer app, add
-   it under **User Management**.
-5. Copy the app's **Client ID**, enter it on ZPLAYER's sign-in screen and approve access.
+   its name and email under **User Management**. Spotify allows 5 people per app in Development Mode,
+   so each person beyond that needs their own app and Client ID.
+5. Copy the app's **Client ID** (not the client secret), enter it on ZPLAYER's sign-in screen and
+   approve access.
 
-If ZPLAYER says "Spotify doesn't recognise this app", check the package name and fingerprint in
-step 3. The fingerprint is for the APKs on the releases page; an APK you build yourself has a
-different one.
+After you approve access, ZPLAYER makes one test call to Spotify before it loads your library, so
+setup problems show on the sign-in screen with the fix:
+
+| Spotify says | What to fix |
+| --- | --- |
+| "Invalid redirect URI" in the browser | Add the redirect URI in step 2 exactly, and save. |
+| "Invalid client" in the browser, or ZPLAYER says it doesn't recognise the Client ID | Copy the Client ID again from the app's page. |
+| ZPLAYER says the account isn't added to your developer app | Add that account under **User Management** (step 4). |
+| ZPLAYER says "Spotify doesn't recognise this app" | Check the package name and SHA-1 in step 3. |
+
+The fingerprint above is for the APKs on the releases page; an APK you build yourself has a
+different one, which the sign-in screen shows.
+
+### One Client ID for your phone and Windows
+
+One developer app can serve both. In the same app, also tick **Web Playback SDK** and add the Windows
+redirect URI `http://127.0.0.1:17654/callback`, then enter the same Client ID in ZPLAYER for Windows.
+Your TV signs in through this phone, so it needs nothing more.
 
 ## Build ZPLAYER for Android
 

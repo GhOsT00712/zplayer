@@ -8,6 +8,7 @@ export { ActionButton, BackButton, RoundButton, WindowControls } from './Control
 export { EmptyState, List, LoadingRow, Notice, Row, Tile, TileGrid } from './Lists';
 export { DetailPage, PageBackground, Route, Shell, usePageBackground } from './Page';
 export { DataView, HomeScreen, SearchBox, Section, TextPage, TileStrip, TopMenu, Wordmark, type DataState, type HomeSection, type HomeTile, type MenuEntry } from './Screens';
+export { SetupNote, SetupSteps, type SetupGuideStep, type SetupGuideValue } from './Setup';
 export { ThemeSwitch, accents, type Accent, type ThemeMode } from './ThemeSwitch';
 export * from './Icons';
 import './press.css'; // last, so the press rules win over per-component :active

@@ -10,6 +10,7 @@ fn main() {
             "auth_login",
             "auth_logout",
             "spotify_api",
+            "open_spotify_dashboard",
         ]),
     ))
     .expect("failed to run tauri-build");

@@ -9,7 +9,7 @@
     "project": "tauri ios init --ci",
     "xcode": "(test -d src-tauri/gen/apple/zplayer-ios.xcodeproj || npm run project) && tauri ios build --open",
     "ipa": "npm run project && tauri ios build --ci --no-sign --target aarch64",
-    "simulator": "npm run project && tauri ios build --ci --debug --no-sign --target aarch64-sim"
+    "simulator": "npm run project && tauri ios build --ci --debug --no-sign --target $(uname -m | sed 's/arm64/aarch64-sim/')"
   },
   "devDependencies": {
     "@tauri-apps/cli": "2.12.5"

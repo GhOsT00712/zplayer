@@ -21,11 +21,12 @@ defaults:
 env:
   APPLE: ios/app/src-tauri/gen/apple
 
+# Intel Macs, because GitHub kept having no Apple silicon ones free
 jobs:
   # The app itself, for a real iPhone
   ipa:
-    runs-on: macos-26
-    timeout-minutes: 45
+    runs-on: macos-26-intel
+    timeout-minutes: 75
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -54,14 +55,14 @@ jobs:
 
   # The same app in the simulator: unit tests, then start it and take a picture
   simulator:
-    runs-on: macos-26
-    timeout-minutes: 45
+    runs-on: macos-26-intel
+    timeout-minutes: 75
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with: { node-version: 22, cache: npm }
       - uses: dtolnay/rust-toolchain@stable
-        with: { targets: aarch64-apple-ios-sim }
+        with: { targets: x86_64-apple-ios }
       - uses: Swatinem/rust-cache@v2
         with: { workspaces: 'ios/app/src-tauri -> target' }
       - run: xcodebuild -version && (command -v xcodegen || brew install xcodegen)
@@ -84,7 +85,7 @@ jobs:
           app=$(find "$APPLE/build" -type d -name ZPLAYER.app | head -1)
           xcrun simctl install "$SIM" "$app"
           xcrun simctl launch "$SIM" io.zplayer.ios
-          sleep 15
+          sleep 40
           xcrun simctl io "$SIM" screenshot shots/app.png
           # still running, not crashed
           xcrun simctl spawn "$SIM" launchctl list | grep io.zplayer.ios

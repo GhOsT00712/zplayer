@@ -1,13 +1,17 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { BackIcon } from './Icons';
 import './controls.css';
 
 /** Thin-circle icon button (Zune HD transport style). */
-export function RoundButton({ label, onClick, children, size = 'md', active = false }: {
-  label: string; onClick: () => void; children: ReactNode; size?: 'sm' | 'md' | 'lg'; active?: boolean;
+export function RoundButton({ label, onClick, children, size = 'md', active, title = label }: {
+  label: string; onClick: () => void; children: ReactNode; size?: 'sm' | 'md' | 'lg';
+  /** On or off for a toggle; leave out for a plain button. */
+  active?: boolean;
+  /** Tooltip, when it should say more than the name ("unlike"). */
+  title?: string;
 }) {
   return <button type="button" className={`round round-${size}${active ? ' is-active' : ''}`}
-    aria-label={label} title={label} aria-pressed={active || undefined} onClick={onClick}>{children}</button>;
+    aria-label={label} title={title} aria-pressed={active} onClick={onClick}>{children}</button>;
 }
 
 /**
@@ -69,4 +73,21 @@ export function ActionButton({ icon, label, onClick, active }: {
     <span className="round round-sm" aria-hidden="true">{icon}</span>
     <span>{label}</span>
   </button>;
+}
+
+/**
+ * A text button that asks before it acts. Cancel takes its place and the focus, so a double press
+ * can't confirm by accident.
+ */
+export function ConfirmButton({ label, disabled, onConfirm }: { label: string; disabled?: boolean; onConfirm: () => void }) {
+  const [asking, setAsking] = useState(false);
+  const first = useRef<HTMLButtonElement>(null);
+  const moved = useRef(false);
+  useLayoutEffect(() => { if (moved.current) first.current?.focus(); }, [asking]);
+  const ask = (next: boolean) => { moved.current = true; setAsking(next); };
+  if (!asking) return <button key="ask" ref={first} type="button" className="text-link" disabled={disabled} onClick={() => ask(true)}>{label}</button>;
+  return <div className="confirm" role="group" aria-label={`${label}?`}>
+    <button key="cancel" ref={first} type="button" className="text-link" onClick={() => ask(false)}>cancel</button>
+    <button type="button" className="text-link" disabled={disabled} onClick={onConfirm}>yes, {label}</button>
+  </div>;
 }

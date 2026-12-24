@@ -8,7 +8,7 @@ export interface Prefs { theme: ThemePref; accent: Accent; motion: MotionPref }
 
 export const PREFS_KEY = 'zplayer-android-mock-prefs';
 const KEY = PREFS_KEY;
-const DEFAULTS: Prefs = { theme: 'dark', accent: 'magenta', motion: 'on' };
+const DEFAULTS: Prefs = { theme: 'dark', accent: 'magenta', motion: 'system' };
 
 function load(): Prefs {
   try {
@@ -16,7 +16,7 @@ function load(): Prefs {
     return {
       theme: saved.theme === 'light' || saved.theme === 'system' ? saved.theme : 'dark',
       accent: accents.some(([name]) => name === saved.accent) ? saved.accent as Accent : 'magenta',
-      motion: saved.motion === 'off' || saved.motion === 'system' ? saved.motion : 'on',
+      motion: saved.motion === 'on' || saved.motion === 'off' ? saved.motion : 'system',
     };
   } catch {
     return DEFAULTS;

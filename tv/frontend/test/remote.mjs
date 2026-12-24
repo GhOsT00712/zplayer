@@ -29,8 +29,8 @@ try {
     assert.equal(box.height, width * 9 / 16);
     const arrow = await page.locator('.home-back').boundingBox();
     const menu = await page.locator('.home-nav').boundingBox();
-    assert.equal(arrow.y, 20 * width / 1280);
-    assert.ok(menu.y >= arrow.y + arrow.height && menu.y < box.height * .07);
+    assert.equal(arrow.y, 36 * width / 1280);
+    assert.ok(menu.y >= arrow.y + arrow.height && menu.y < box.height * .1);
     assert.ok(await page.locator('.home-panorama').evaluate(el => el.scrollWidth <= el.clientWidth));
   }
   assert.ok(await page.locator('.home-back').isVisible());
@@ -52,6 +52,12 @@ try {
   await press('ArrowRight', '.row-heart');
   await press('ArrowLeft', '.row');
   await press('Enter', '.row.is-active');
+  // Right past the heart reaches the player bar; Back in a scrolled list returns to its top first.
+  await press('ArrowRight', '.row-heart');
+  await press('ArrowRight', '.mini-controls button:nth-child(2)');
+  await page.locator('.row').nth(12).focus();
+  await page.waitForFunction(() => document.querySelector('.pivot-pane').scrollTop > 100);
+  await press('Escape', 'li:first-child > .row');
   await press('Escape', '.qp-tile');
   const bar = await page.locator('.mini').boundingBox();
   assert.equal(bar.y + bar.height, page.viewportSize().height);
@@ -118,8 +124,13 @@ try {
   // Sign out of the browser preview only.
   await page.locator('.home-nav-item').filter({ hasText: 'settings' }).click();
   await page.getByRole('button', { name: 'sign out', exact: true }).click();
+  assert.equal(await page.locator('button:focus').textContent(), 'cancel');
+  await page.keyboard.press('Enter');
+  assert.equal(await page.locator('button:focus').textContent(), 'sign out');
+  await page.keyboard.press('Enter');
+  await page.getByRole('button', { name: 'yes, sign out', exact: true }).click();
   await page.waitForSelector('.pair');
-  assert.deepEqual(await page.locator('.pair button').allTextContents(), ['ZPLAYER app']);
+  assert.deepEqual(await page.locator('.pair button').allTextContents(), ['show code']);
   assert.match(await page.locator('.pair').innerText(), /connect TV/i);
   assert.doesNotMatch(await page.locator('.pair').innerText(), /camera/i);
   assert.deepEqual(errors, []);

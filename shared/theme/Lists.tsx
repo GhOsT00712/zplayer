@@ -32,16 +32,16 @@ export function Row({ index, title, meta, art, number, trailing, large, active, 
     <button type="button" className={`row${active ? ' is-active' : ''}`} onClick={onClick} disabled={disabled}
       aria-current={active ? 'true' : undefined}>
       {number !== undefined && <span className="row-num">{number}</span>}
-      {art && <img className="row-art" src={art} alt="" />}
+      {art && <img className="row-art" src={art} alt="" loading="lazy" decoding="async" />}
       <span className="row-copy">
         <span className={`${large ? 't-row-lg' : 't-row'} row-title truncate`}>{title}</span>
         {meta && <span className="t-meta truncate">{meta}</span>}
       </span>
-      {liked && !onLike && <span className="row-liked" aria-label="liked"><HeartIcon filled /></span>}
+      {liked && !onLike && <span className="row-liked" role="img" aria-label="liked"><HeartIcon filled /></span>}
       {trailing && <span className="t-meta row-trailing">{trailing}</span>}
     </button>
     {onLike && <button type="button" className={`row-heart${liked ? ' is-liked' : ''}`} onClick={onLike}
-      aria-label={liked ? 'unlike' : 'like'} aria-pressed={!!liked} data-no-swipe><HeartIcon filled={liked} /></button>}
+      aria-label={`like ${title}`} title={liked ? 'unlike' : 'like'} aria-pressed={!!liked} data-no-swipe><HeartIcon filled={liked} /></button>}
   </li>;
 }
 
@@ -62,7 +62,7 @@ export function Tile({ index, art, title, meta, onClick }: {
 }) {
   return <li style={stagger(index)}>
     <button type="button" className="tile" onClick={onClick}>
-      <img className="tile-art" src={art} alt="" />
+      <img className="tile-art" src={art} alt="" loading="lazy" decoding="async" />
       <span className="t-row tile-title truncate">{title}</span>
       {meta && <span className="t-meta truncate">{meta}</span>}
     </button>

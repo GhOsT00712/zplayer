@@ -6,7 +6,7 @@ const root = () => document.querySelector('.mosaic') ?? document.querySelector('
 const primary = () => root().querySelector<HTMLElement>(
   '.mosaic-controls button:nth-child(2), .now-controls button:nth-child(3), ' +
   '.route:not([hidden]) input[type=search], .route:not([hidden]) [aria-selected=true], .route:not([hidden]) .qp-tile, ' +
-  '.route:not([hidden]) .page button:not(.back-corner):enabled, .pair button:enabled'
+  '.route:not([hidden]) .page-actions button:enabled, .route:not([hidden]) .page-body button:enabled, .route:not([hidden]) .text-page-body button:enabled, .pair button:enabled'
 ) ?? root().querySelector<HTMLElement>('button:enabled');
 
 function focus(el?: HTMLElement | null) {
@@ -32,19 +32,47 @@ function move(from: HTMLElement, key: string) {
   const row = from.closest('li');
   if (row && from.matches('.row, .row-heart')) {
     if (horizontal) {
-      const other = sign > 0 ? '.row-heart' : '.row';
-      if (!from.matches(other)) focus(row.querySelector<HTMLElement>(other));
+      // Right past the end of a row is the short way to the player bar, however long the list is.
+      const player = document.querySelector<HTMLElement>('.mini-controls button:nth-child(2)');
+      if (sign < 0) { if (!from.matches('.row')) focus(row.querySelector<HTMLElement>('.row')); }
+      else focus((from.matches('.row') ? row.querySelector<HTMLElement>('.row-heart') : null) ?? player);
       return;
     }
     const adjacent = sign > 0 ? row.nextElementSibling : row.previousElementSibling;
     const peer = adjacent?.querySelector<HTMLElement>(from.matches('.row') ? '.row:enabled' : '.row-heart:enabled');
     if (peer) return focus(peer);
   }
+  // Up and Down go through the whole scrolling page before leaving it for the menu or the player bar.
+  const pane = horizontal ? null : from.closest<HTMLElement>(panes);
+  focus((pane && nearest(from, pane, horizontal, sign)) ?? nearest(from, root(), horizontal, sign));
+}
+
+const panes = '.pivot-pane, .page-scroll, .text-page-scroll';
+
+/** Back in a scrolled list goes to its first row. True when it did, so the page stays open. */
+function toTop() {
+  const el = document.activeElement;
+  const pane = root() === document && el?.closest('li') ? el.closest<HTMLElement>('.pivot-pane, .page-scroll') : null;
+  const first = pane?.querySelector<HTMLElement>('.row:enabled');
+  if (!pane || !first || first === el || pane.scrollTop < 100) return false;
+  pane.scrollTop = 0;
+  focus(first);
+  return true;
+}
+
+function nearest(from: HTMLElement, within: ParentNode, horizontal: boolean, sign: number) {
   const a = from.getBoundingClientRect();
   let best: HTMLElement | undefined;
   let score = Infinity;
-  for (const el of root().querySelectorAll<HTMLElement>('button:enabled,input:enabled')) {
+  for (const el of within.querySelectorAll<HTMLElement>('button:enabled,input:enabled')) {
     if (el === from || !el.offsetWidth || el.closest('[hidden]')) continue;
+    // Coming from outside a scrolling page, only what is on screen counts.
+    const pane = el.closest(panes);
+    if (pane && !pane.contains(from)) {
+      const view = pane.getBoundingClientRect();
+      const box = el.getBoundingClientRect();
+      if (box.bottom <= view.top || box.top >= view.bottom) continue;
+    }
     const b = el.getBoundingClientRect();
     const dx = (b.left + b.right - a.left - a.right) / 2;
     const dy = (b.top + b.bottom - a.top - a.bottom) / 2;
@@ -54,11 +82,12 @@ function move(from: HTMLElement, key: string) {
       : Math.max(0, a.left - b.right, b.left - a.right);
     const cross = Math.abs(horizontal ? dy : dx);
     if (horizontal && gap > 0) continue;
-    if (!horizontal && Math.abs(dy) < Math.min(a.height, b.height) / 2) continue;
+    // Beside, not above or below: a small tile next to a big one shares its rows.
+    if (!horizontal && Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > Math.min(a.height, b.height) / 2) continue;
     const distance = forward + cross * .25 + gap * 3;
     if (distance < score) { best = el; score = distance; }
   }
-  focus(best);
+  return best;
 }
 
 export function useRemote(layer: string, back: () => boolean, media: (key: string) => void, enabled = true, beforeExit?: () => Promise<void>) {
@@ -90,7 +119,7 @@ export function useRemote(layer: string, back: () => boolean, media: (key: strin
     if (!enabled) return;
     let exiting = false;
     const goBack = async () => {
-      if (exiting || handlers.current.back() || !isTauri()) return;
+      if (exiting || toTop() || handlers.current.back() || !isTauri()) return;
       exiting = true;
       await handlers.current.beforeExit?.();
       await exit(0);

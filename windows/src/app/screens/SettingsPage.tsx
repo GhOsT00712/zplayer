@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { DataView, List, Row, Section, TextPage, ThemeSwitch, type DataState } from '@zplayer/theme';
+import { ConfirmButton, DataView, List, Row, Section, TextPage, ThemeSwitch, type DataState } from '@zplayer/theme';
 import type { AppDevice } from '../../playback/sdkEngine';
 import type { Ctx as SharedCtx } from '@zplayer/desktop-ui/screens/common';
 import type { EngineSnapshot, SdkEngine } from '../../playback/sdkEngine';
@@ -47,7 +47,7 @@ export function SettingsPage({ ctx, onSignOut }: { ctx: Ctx; onSignOut: () => Pr
   return <TextPage onBack={ctx.back} title="settings">
     <Section title="account">
       <p>Signed in to Spotify as {snapshot.account?.name ?? 'your account'}.</p>
-      <button type="button" className="text-link" disabled={ctx.busy} onClick={() => ctx.action(onSignOut)}>sign out</button>
+      <ConfirmButton label="sign out" disabled={ctx.busy} onConfirm={() => ctx.action(onSignOut)} />
     </Section>
     <Section title="library">
       <p>Songs, albums and artists come from the songs you liked and the songs in your playlists.</p>

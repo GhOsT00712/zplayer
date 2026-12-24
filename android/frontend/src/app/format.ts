@@ -1,4 +1,4 @@
-import type { Song } from '@zplayer/library';
+import { retryAfterSeconds, type Song } from '@zplayer/library';
 import type { TrackInfo } from '@zplayer/theme';
 
 export const artistNames = (song: Pick<Song, 'artists'>) => song.artists.map(artist => artist.name).join(', ');
@@ -23,4 +23,10 @@ export function trackInfo(song: Song): TrackInfo {
 /** HTTP status carried by a Spotify API error, if any. */
 export function statusOf(error: unknown): number | undefined {
   return error && typeof error === 'object' && 'status' in error && typeof error.status === 'number' ? error.status : undefined;
+}
+
+/** Seconds Spotify asked us to wait, when a 429 says so. */
+export function waitOf(error: unknown): number | undefined {
+  const seconds = retryAfterSeconds(error);
+  return seconds && seconds > 2 ? seconds : undefined; // 2 is the library's guess when Spotify gave no time
 }

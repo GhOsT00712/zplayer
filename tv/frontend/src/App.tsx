@@ -4,7 +4,7 @@ import { listen } from '@tauri-apps/api/event';
 import { QRCodeSVG } from 'qrcode.react';
 import { fetchDevices, messageOf, pause, transferTo, type Device } from '@zplayer/library';
 import { useAccount, useLibraryContext, useLibrarySync, useLiked, usePlayback, usePlaylists, useSongs } from '@zplayer/library/react';
-import { List, MiniPlayer, Mosaic, NowPlaying, PageBackground, Route, Row, Section, Shell, TextPage,
+import { ConfirmButton, List, MiniPlayer, Mosaic, NowPlaying, PageBackground, Route, Row, Section, Shell, TextPage,
   ThemeSwitch, TopMenu, type PlayerControls } from '@zplayer/theme';
 import { trackInfo } from '@zplayer/desktop-ui/format';
 import { PIVOT, type Action, type RouteName } from '@zplayer/desktop-ui/routes';
@@ -52,7 +52,7 @@ export function App({ target }: { target: { id?: string } }) {
       {qr ? <button onClick={cancel}>cancel pairing</button> :
         <button disabled={!ready || account.busy} onClick={() => {
           void account.signIn('').finally(() => setQr(''));
-        }}>{account.busy ? 'connecting…' : 'ZPLAYER app'}</button>}
+        }}>{account.busy ? 'connecting…' : 'show code'}</button>}
     </div>
     {qr && <figure><QRCodeSVG size={350} marginSize={4} value={qr} /><figcaption>valid for five minutes</figcaption></figure>}
   </main>;
@@ -84,6 +84,7 @@ function Player({ target, prefs, sync, signOut }: {
   const closeFull = useCallback(() => setFull(false), []);
   const top = stack[stack.length - 1]!;
   const open = (route: RouteName) => setStack([...stack, { id: next.current++, route }]);
+  const onPivot = (pivot: number) => setStack(s => s.map((entry, i) => i === s.length - 1 && entry.route.kind === 'music' ? { ...entry, route: { ...entry.route, pivot } } : entry));
   const back = () => {
     if (full) closeFull();
     else if (now) setNow(false);
@@ -188,17 +189,22 @@ function Player({ target, prefs, sync, signOut }: {
     </Section>
     <Section title="theme">
       <ThemeSwitch theme={prefs.theme} accent={prefs.accent} onTheme={prefs.setTheme} onAccent={prefs.setAccent} />
-      <div className="ts-modes">{(['on','off','system'] as const).map(mode =>
-        <button key={mode} aria-pressed={prefs.motion === mode} onClick={() => prefs.setMotion(mode)}>animations {mode}</button>)}</div>
+    </Section>
+    <Section title="animations">
+      <div className="ts-modes" role="group" aria-label="Animations">{([['on', 'on'], ['off', 'off'], ['system', 'follow TV']] as const).map(([mode, label]) =>
+        <button key={mode} type="button" aria-pressed={prefs.motion === mode} onClick={() => prefs.setMotion(mode)}>{label}</button>)}</div>
     </Section>
     <Section title="library">
       {sync.error && <p>{sync.error}</p>}
       <button className="text-link" disabled={sync.syncing} onClick={sync.refresh}>{sync.syncing ? 'refreshing…' : 'refresh library'}</button>
-      <button className="text-link" disabled={busy} onClick={() => action(async () => {
+    </Section>
+    <Section title="account">
+      <p>Signing out needs your phone to connect this TV again.</p>
+      <ConfirmButton label="sign out" disabled={busy} onConfirm={() => action(async () => {
         await signOut();
         localStorage.removeItem(destination);
         target.id = undefined;
-      })}>sign out</button>
+      })} />
     </Section>
   </TextPage>;
 
@@ -240,8 +246,8 @@ function Player({ target, prefs, sync, signOut }: {
     <Shell background={background ?? track?.art}
       header={<TopMenu menu={menu} current={menu.findIndex(m => m.label === current)} onBack={stack.length > 1 ? back : undefined} />}
       footer={track && <MiniPlayer track={track} controls={controls} onOpen={() => setNow(true)} />}>
-      {stack.map(entry => <Route key={entry.id} visible={entry === top}>{page(entry.route, {
-        engine, prefs, open, back, inputEnabled: false, action, busy, sync, playingId: song?.id,
+      {stack.map(entry => <Route key={entry.id} visible={entry.id === top.id}>{page(entry.route, {
+        engine, prefs, open, back, onPivot, inputEnabled: false, action, busy, sync, playingId: song?.id,
       })}</Route>)}
     </Shell>
     {now && track && <NowPlaying track={track} background={portrait} controls={controls} onClose={back} onFullscreen={() => setFull(true)}

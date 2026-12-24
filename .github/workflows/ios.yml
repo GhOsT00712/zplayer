@@ -35,7 +35,7 @@ jobs:
         with: { targets: aarch64-apple-ios }
       - uses: Swatinem/rust-cache@v2
         with: { workspaces: 'ios/app/src-tauri -> target' }
-      - run: xcodebuild -version && (command -v xcodegen || brew install xcodegen)
+      - run: xcodebuild -version && bash ios/ci-tools.sh
       - run: npm ci
       - run: npm run build:ios
       - name: Check what was built
@@ -65,7 +65,7 @@ jobs:
         with: { targets: x86_64-apple-ios }
       - uses: Swatinem/rust-cache@v2
         with: { workspaces: 'ios/app/src-tauri -> target' }
-      - run: xcodebuild -version && (command -v xcodegen || brew install xcodegen)
+      - run: xcodebuild -version && bash ios/ci-tools.sh
       - run: npm ci
       - run: npm run simulator --workspace zplayer-ios-app
       # after the build, because the app only compiles once its web files exist

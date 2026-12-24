@@ -16,7 +16,8 @@ concurrency:
 
 jobs:
   mac:
-    runs-on: macos-latest
+    # Intel, because GitHub often has no free arm64 machine. The DMG covers both either way.
+    runs-on: macos-26-intel
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -27,10 +28,10 @@ jobs:
         with: { workspaces: 'windows/app/src-tauri -> target' }
       - run: npm ci
       - run: npm run build:mac
+      - uses: actions/upload-artifact@v4
+        with: { name: mac, path: 'windows/app/src-tauri/target/universal-apple-darwin/release/bundle/dmg/*.dmg', if-no-files-found: error }
       - name: Open the app from the DMG
         run: bash windows/scripts/mac-smoke.sh windows/app/src-tauri/target/universal-apple-darwin/release/bundle/dmg/*.dmg shots
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: mac-screenshots, path: shots/*, if-no-files-found: ignore }
-      - uses: actions/upload-artifact@v4
-        with: { name: mac, path: 'windows/app/src-tauri/target/universal-apple-darwin/release/bundle/dmg/*.dmg', if-no-files-found: error }

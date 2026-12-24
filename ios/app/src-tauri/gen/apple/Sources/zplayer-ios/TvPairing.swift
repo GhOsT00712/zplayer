@@ -4,8 +4,8 @@ import Network
 import UIKit
 
 /// Signs in ZPLAYER on Android TV: scans the code on the TV, then sends it a Spotify sign-in code over
-/// the home network. The same protocol as Android's PairPlugin.kt.
-@MainActor
+/// the home network. The same protocol as Android's PairPlugin.kt. Used from the main thread only: the
+/// connection's callbacks run on the main queue, but aren't marked as main actor code.
 final class TvPairing {
   static let shared = TvPairing()
 
@@ -39,10 +39,10 @@ final class TvPairing {
     }, .main)
     let connection = NWConnection(host: NWEndpoint.Host(target.ip), port: NWEndpoint.Port(rawValue: target.port)!,
                                   using: NWParameters(tls: tls))
-    var finished = false
-    func finish(_ ok: Bool) {
-      guard !finished else { return }
-      finished = true
+    var answer: ((Result<Any, Problem>) -> Void)? = done
+    let finish = { (ok: Bool) in
+      guard let done = answer else { return }
+      answer = nil
       connection.cancel()
       done(ok ? .success(NSNull()) : .failure(Problem(message:
         "TV unreachable or code expired. Allow local network access for ZPLAYER, check both devices are on the same network and scan a new code.")))

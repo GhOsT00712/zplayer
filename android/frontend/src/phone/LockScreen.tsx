@@ -18,10 +18,10 @@ function useClock() {
  * The album wall moved here from the app: while music plays and the phone locks, ZPLAYER shows over
  * the lock screen (an Android activity allowed to show when locked). The theme's Mosaic fills the
  * screen, with a huge thin clock at the top in the Zune HD's style and the now-playing card at the
- * bottom. Swipe up to unlock. There's no back button: back does nothing on a lock screen.
+ * bottom. On iPhone, where no app may do that, the same wall opens from now playing instead. Swipe up to unlock. There's no back button: back does nothing on a lock screen.
  */
-export function LockScreen({ track, covers, controls, onUnlock }: {
-  track: TrackInfo; covers: string[]; controls: PlayerControls; onUnlock: () => void;
+export function LockScreen({ track, covers, controls, hint = 'swipe up to unlock', onUnlock }: {
+  track: TrackInfo; covers: string[]; controls: PlayerControls; hint?: string; onUnlock: () => void;
 }) {
   const now = useClock();
   const [leaving, setLeaving] = useState(false);
@@ -57,6 +57,6 @@ export function LockScreen({ track, covers, controls, onUnlock }: {
       <span className="lock-time">{time}</span>
       <span className="lock-date">{weekday}, <b>{date}</b></span>
     </div>
-    <span className="t-meta lock-hint">swipe up to unlock</span>
+    <span className="t-meta lock-hint">{hint}</span>
   </div>;
 }

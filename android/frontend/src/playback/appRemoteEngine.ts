@@ -1,16 +1,18 @@
-// Playback through the Spotify app on this phone, using Spotify's Android SDK (App Remote).
+// Playback through the Spotify app on this phone, using Spotify's SDK for it (App Remote).
 // SpotifyRemote.kt (see ../../../app/src-tauri/gen/android/...) exposes window.ZpRemote and calls
-// window.zpRemoteEvent; this wraps both as a PlaybackEngine. Likes do not go through here: they use
+// window.zpRemoteEvent (../platform/ios.ts does on iPhone); this wraps both as a PlaybackEngine. Likes do not go through here: they use
 // the Web API (core like.ts), the same path as Windows.
-import { mapSong, unknownAppFix, type PlaybackEngine, type PlaybackState, type RepeatMode, type Song, type Transport } from '@zplayer/library';
+import { mapSong, playContext, unknownAppFix, type PlaybackEngine, type PlaybackState, type RepeatMode, type Song, type Transport } from '@zplayer/library';
 
 /** What SpotifyRemote.kt sends (window.zpRemoteEvent). */
 interface RemoteTrack { uri: string; name: string; artist: string; artists: string; album: string; albumUri: string; durationMs: number; image: string; isEpisode: boolean }
-interface RemoteState { paused: boolean; positionMs: number; at: number; shuffle: boolean; repeat: number; canSeek: boolean; track?: RemoteTrack }
+interface RemoteState { paused: boolean; positionMs: number; at: number; shuffle: boolean; repeat: number; canSeek: boolean; track?: RemoteTrack; /** iPhone only */ contextUri?: string }
 type RemoteEvent =
   | ({ type: 'state' } & RemoteState)
   | { type: 'connected' }
   | { type: 'authorizing' }
+  /** iPhone: iOS has suspended the Spotify app because it isn't playing. Not an error. */
+  | { type: 'asleep' }
   | { type: 'disconnected' | 'error'; code: string; message: string; call?: string }
   | { type: 'library'; uri: string; added: boolean; canAdd: boolean };
 
@@ -18,11 +20,13 @@ declare global {
   interface Window {
     /** Set by MainActivity.kt / SpotifyRemote.kt: the Spotify app's player. */
     ZpRemote?: {
+      /** iPhone: playing without a connection is fine, because it opens the Spotify app to wake it. */
+      opensSpotify?: boolean;
       installed(): boolean; connect(clientId: string): void; disconnect(): void; refreshState(): void;
       /** SHA-1 of this APK's signing certificate for the dashboard (AA:BB:...), or empty. Missing on older builds. */
       signingSha1?(): string;
       /** The clipboard's text, which the webview won't give the page. Missing on older builds. */
-      clipboardText?(): string;
+      clipboardText?(): string | Promise<string>;
       play(uri: string): void; playAt(contextUri: string, index: number): void;
       playTracks(tracksJson: string, fromQueue: boolean, source: string): void;
       pause(): void; resume(): void; next(): void; previous(): void; seek(positionMs: number): void;
@@ -33,7 +37,7 @@ declare global {
   }
 }
 
-export type RemoteStatus = 'off' | 'connecting' | 'connected' | 'failed';
+export type RemoteStatus = 'off' | 'connecting' | 'connected' | 'asleep' | 'failed';
 export interface RemoteSnapshot { status: RemoteStatus; error: string | null; upcoming: Song[] }
 
 /** Plain-language versions of App Remote's errors. */
@@ -118,7 +122,8 @@ export class AppRemoteEngine implements PlaybackEngine {
   }
 
   private onVisible = () => {
-    if (document.visibilityState === 'visible' && this.snap.status === 'failed') this.connect();
+    // iPhone lets go of Spotify whenever ZPLAYER leaves the screen, so always connect again there
+    if (document.visibilityState === 'visible' && (this.snap.status === 'failed' || this.remote?.opensSpotify)) this.connect();
   };
 
   private connect() {
@@ -140,6 +145,11 @@ export class AppRemoteEngine implements PlaybackEngine {
         this.emit();
         break;
       case 'authorizing': this.set({ status: 'connecting' }); break;
+      case 'asleep':
+        // what was playing has stopped, as far as anyone can tell
+        if (this.state && !this.state.paused) this.state = { ...this.state, paused: true, positionMs: this.getState().positionMs, at: Date.now() };
+        this.set({ status: 'asleep' });
+        break;
       case 'library': break; // likes use the Web API
       default:
         this.set({
@@ -191,7 +201,7 @@ export class AppRemoteEngine implements PlaybackEngine {
   /** Runs a command now, or once the connection is ready (reconnecting if it dropped). */
   private whenConnected(task: () => void, quiet = false) {
     if (!this.remote) { if (!quiet) this.set({ error: "This song can't be played from here." }); return; }
-    if (this.snap.status === 'connected') return task();
+    if (this.snap.status === 'connected' || this.remote.opensSpotify) return task();
     this.waiting = task;
     if (this.snap.status === 'failed') this.connect();
   }
@@ -204,6 +214,12 @@ export class AppRemoteEngine implements PlaybackEngine {
 
   /** The songs after the current one (the Spotify app must be the active player). */
   async playUpcoming(offset: number) {
+    const context = this.state?.contextUri;
+    const picked = this.snap.upcoming[offset];
+    // iPhone's SDK can't find a song in the playing list, but the Web API can
+    if (this.remote?.opensSpotify && picked && this.snap.status === 'connected' && /^spotify:(album|playlist):/.test(context ?? '')) {
+      try { return await playContext(this.transport, context!, picked.uri); } catch { /* play them as single songs */ }
+    }
     const queue = this.snap.upcoming.slice(offset).map(song => song.uri);
     if (queue.length) this.whenConnected(() => this.remote!.playTracks(JSON.stringify(queue), true, ''));
   }

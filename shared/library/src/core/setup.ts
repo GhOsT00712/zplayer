@@ -1,6 +1,6 @@
-// Guided Spotify setup, shared by Windows and Android: what to enter in the Spotify Developer
+// Guided Spotify setup, shared by Windows, Android and iPhone: what to enter in the Spotify Developer
 // Dashboard, finding a Client ID in pasted text, and one-line fixes for the errors people hit
-// while setting up. Plain data and functions only, so both apps draw it their own way.
+// while setting up. Plain data and functions only, so each app draws it their own way.
 import type { Failure } from './model';
 
 export const DASHBOARD_URL = 'https://developer.spotify.com/dashboard';
@@ -8,12 +8,14 @@ export const DASHBOARD_URL = 'https://developer.spotify.com/dashboard';
 export const WINDOWS_REDIRECT = 'http://127.0.0.1:17654/callback';
 export const ANDROID_REDIRECT = 'io.zplayer.android://callback';
 export const ANDROID_PACKAGE = 'io.zplayer.android';
+export const IOS_REDIRECT = 'io.zplayer.ios://callback';
+export const IOS_BUNDLE = 'io.zplayer.ios';
 /** The certificate the phone APKs on the releases page are signed with (see android/app/README.md). */
 export const RELEASE_SHA1 = '8B:11:F4:1A:52:8E:8B:BF:E7:DE:81:C5:EF:83:13:2A:12:43:E6:B6';
 /** Spotify lets at most this many people use one Client ID in Development Mode. */
 export const USERS_PER_CLIENT_ID = 5;
 
-export type SetupPlatform = 'windows' | 'android';
+export type SetupPlatform = 'windows' | 'android' | 'ios';
 
 /** What this install of ZPLAYER needs in the dashboard. */
 export interface SetupInfo {
@@ -21,6 +23,8 @@ export interface SetupInfo {
   redirectUri: string;
   /** Android: the SHA-1 of the certificate that signed this APK, when the phone could read it. */
   sha1?: string;
+  /** iPhone: the bundle ID this copy was installed under, which installing tools can change. */
+  bundleId?: string;
 }
 
 /** A value to type into the dashboard, shown with a copy button. */
@@ -65,6 +69,8 @@ export function setupGuide(info: SetupInfo): SetupGuide {
     { text: 'Add this redirect URI exactly:', values: [{ label: 'redirect uri', value: info.redirectUri }] },
     windows
       ? { text: 'Under the APIs used, tick Web API and Web Playback SDK, then save.' }
+      : info.platform === 'ios'
+      ? { text: 'Under the APIs used, tick Web API and iOS. Under iOS app bundles, add this bundle ID, then save:', values: [{ label: 'bundle id', value: info.bundleId || IOS_BUNDLE }] }
       : { text: 'Under the APIs used, tick Web API and Android. Under Android packages, add these two values, then save:', values: androidValues(info.sha1) },
     users,
     copyId,

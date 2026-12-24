@@ -1,0 +1,49 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "ZPLAYER",
+  "version": "0.3.0",
+  "identifier": "io.zplayer.ios",
+  "build": {
+    "beforeDevCommand": {
+      "script": "npm --prefix ../../android/frontend run build:app",
+      "wait": true
+    },
+    "beforeBuildCommand": "npm --prefix ../../android/frontend run build:app",
+    "frontendDist": "../../../android/frontend/dist-app"
+  },
+  "app": {
+    "windows": [
+      {
+        "label": "main",
+        "title": "ZPLAYER"
+      }
+    ],
+    "security": {
+      "csp": null
+    }
+  },
+  "bundle": {
+    "active": true,
+    "icon": [
+      "../../../android/app/src-tauri/icons/icon.png"
+    ],
+    "shortDescription": "ZPLAYER",
+    "longDescription": "A Zune HD-styled music player for iPhone.",
+    "iOS": {
+      "minimumSystemVersion": "17.0"
+    }
+  },
+  "plugins": {
+    "deep-link": {
+      "mobile": [
+        {
+          "scheme": [
+            "io.zplayer.ios"
+          ],
+          "host": "callback",
+          "appLink": false
+        }
+      ]
+    }
+  }
+}

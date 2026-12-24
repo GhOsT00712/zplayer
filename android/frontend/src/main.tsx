@@ -7,14 +7,16 @@ import { LibraryProvider, type AuthPort } from '@zplayer/library/react';
 import { App, type Runtime } from './app/App';
 import { inTauri, seedPrefsFromUrl } from './mock/bridge';
 import { startAndroid } from './platform/android';
+import { startIos } from './platform/ios';
 import { PREFS_KEY } from './platform/usePrefs';
 import { tauriAuth, tauriTransport } from './platform/transport';
 import { AppRemoteEngine } from './playback/appRemoteEngine';
 
 seedPrefsFromUrl(PREFS_KEY);
 startAndroid();
+await startIos();
 
-/** The Android app: the Spotify app plays (App Remote) and the Web API serves the library. */
+/** The Android and iPhone apps: the Spotify app plays (App Remote) and the Web API serves the library. */
 function realRuntime() {
   const remote = new AppRemoteEngine(tauriTransport, tauriAuth.clientId);
   const runtime: Runtime = { engine: remote, remote, clientId: tauriAuth.clientId, upcoming: () => remote.getSnapshot().upcoming };

@@ -1,0 +1,24 @@
+{
+  "identifier": "default",
+  "description": "The phone UI: Spotify sign-in, the Web API, and playback through the Spotify app",
+  "windows": [
+    "main"
+  ],
+  "permissions": [
+    "core:default",
+    "allow-auth-settings",
+    "allow-auth-restore",
+    "allow-auth-scopes",
+    "allow-auth-client-id",
+    "allow-auth-login",
+    "allow-auth-logout",
+    "allow-spotify-api",
+    "allow-connect-tv",
+    "allow-open-spotify-dashboard",
+    "allow-open-spotify-store",
+    "allow-native-info",
+    "allow-clipboard-text",
+    "allow-remote-connect",
+    "allow-remote-call"
+  ]
+}

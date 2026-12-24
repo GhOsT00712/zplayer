@@ -1,13 +1,14 @@
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { fetchAccount, messageOf, type Song } from '@zplayer/library';
 import { useAccount, useLibraryContext, useLibrarySync, useLiked, usePlayback, usePlaylists, useSongs } from '@zplayer/library/react';
-import { MiniPlayer, PageBackground, Route, Shell, type DataState, type PlayerControls, type TrackInfo } from '@zplayer/theme';
+import { MiniPlayer, PageBackground, accents, Route, Shell, type DataState, type PlayerControls, type TrackInfo } from '@zplayer/theme';
 import { LockScreen } from '../phone/LockScreen';
 import { PhoneNowPlaying } from '../phone/PhoneNowPlaying';
 import { EdgeBack, SystemBars } from '../phone/SystemBars';
 import { albums, artists, playlists as mockPlaylists } from '../shared/data';
 import { applyUrl, inTauri, report, simulateBars, type MockApi, type Screen } from '../mock/bridge';
 import type { FakeSpotify } from '../mock/fakeSpotify';
+import { iosBundleId, isIos, keepAwake, openSpotifyStore, updateCard } from '../platform/ios';
 import { usePrefs } from '../platform/usePrefs';
 import type { AppRemoteEngine, RemoteSnapshot } from '../playback/appRemoteEngine';
 import { artOf, artistNames, trackInfo } from './format';
@@ -136,7 +137,7 @@ export function App({ runtime }: { runtime: Runtime }) {
   // guided setup: the dashboard needs this APK's SHA-1, which differs for an APK you build yourself
   const sha1 = useMemo(() => { try { return window.ZpRemote?.signingSha1?.() || undefined; } catch { return undefined; } }, []);
   const form: SignInForm | undefined = inTauri ? {
-    clientId, setClientId, busy: account.busy, redirectUri, sha1, openDashboard: account.openDashboard,
+    clientId, setClientId, busy: account.busy, redirectUri, sha1, bundleId: iosBundleId(), openDashboard: account.openDashboard,
     readClipboard: () => window.ZpRemote?.clipboardText?.() ?? '',
     error: account.status.kind === 'signed-out' ? account.status.error : undefined,
     cause: account.status.kind === 'signed-out' ? account.status.cause : undefined,
@@ -163,13 +164,18 @@ export function App({ runtime }: { runtime: Runtime }) {
     setNowOpen(true);
   };
 
+  /** iPhone: the album wall opens from now playing, because iOS lets no app draw over its lock screen. */
+  const openWall = () => { setNowOpen(false); setLocked(true); };
+  const closeWall = useCallback(() => { setLocked(false); setNowOpen(true); }, []);
+  useEffect(() => { keepAwake(isIos && locked); }, [locked]);
+
   /** Android back: closes up next, then now playing, then pops a page. On home it would leave the app; on the lock screen it does nothing. */
   const back = useCallback(() => {
-    if (locked) return;
+    if (locked) { if (isIos) closeWall(); return; }
     if (nowOpen && queueOpen) setQueueOpen(false);
     else if (nowOpen) setNowOpen(false);
     else setStack(s => s.length > 1 ? s.slice(0, -1) : s);
-  }, [locked, nowOpen, queueOpen]);
+  }, [locked, nowOpen, queueOpen, closeWall]);
 
   // Keys stand in for the back gesture: Esc, Backspace outside text fields, Alt+Left.
   useEffect(() => {
@@ -280,9 +286,16 @@ export function App({ runtime }: { runtime: Runtime }) {
 
   const bars = <>
     {simulateBars && <SystemBars locked={locked} />}
-    {/* in the app, Android itself turns the edge swipe into a back press (see platform/android.ts) */}
+    {/* in the apps, the phone itself reports the edge swipe (platform/android.ts, Bridge.swift on iPhone) */}
     {!inTauri && <EdgeBack onBack={back} />}
   </>;
+
+  // the lock screen card on iPhone
+  const upcoming = runtime.upcoming();
+  const nextUp = upcoming[0];
+  useEffect(() => {
+    updateCard(nextUp, accents.find(([name]) => name === prefs.accent)?.[1] ?? accents[0][1]);
+  }, [nextUp, song?.id, prefs.accent]);
 
   // still reading the saved sign-in: just the background, so the signed-out screen doesn't flash
   if (inTauri && account.status.kind === 'loading') return <><Shell><Route visible><div /></Route></Shell>{bars}</>;
@@ -292,7 +305,7 @@ export function App({ runtime }: { runtime: Runtime }) {
       <Shell><Route visible>
         <SignedOutScreen spotifyInstalled={inTauri ? (window.ZpRemote?.installed() ?? true) : spotifyInstalled}
           reconnect={account.status.kind === 'reconnect'} onConnect={() => setSignedIn(true)}
-          onGetSpotify={() => setSpotifyInstalled(true)} form={form} />
+          onGetSpotify={() => { if (inTauri && isIos) openSpotifyStore(); else setSpotifyInstalled(true); }} form={form} />
       </Route></Shell>
       {bars}
     </>;
@@ -312,7 +325,6 @@ export function App({ runtime }: { runtime: Runtime }) {
     }
   };
 
-  const upcoming = runtime.upcoming();
   const toastText = remoteState?.error ?? notice;
   return <Forced.Provider value={{ state: dataState, longTitles, retry: () => setDataState('normal') }}>
     <PageBackground.Provider value={setPageBackground}>
@@ -331,6 +343,7 @@ export function App({ runtime }: { runtime: Runtime }) {
     {nowOpen && track && <PhoneNowPlaying track={track} controls={controls} queueOpen={queueOpen} onQueue={setQueueOpen}
       queue={upcoming.map(item => ({ title: item.title, artist: artistNames(item), art: artOf(item.album.artwork) }))}
       onClose={() => setNowOpen(false)} onPick={offset => run(() => engine.playUpcoming(offset))}
+      onWall={isIos ? openWall : undefined}
       onDevices={() => { setNowOpen(false); open({ kind: 'devices' }); }}
       onArtist={() => {
         setNowOpen(false);
@@ -339,7 +352,8 @@ export function App({ runtime }: { runtime: Runtime }) {
       }} />}
     {toastText && !locked && <div className="zp-toast" role="status" onClick={() => { remote?.clearError(); setNotice(null); }}>{toastText}</div>}
     {locked && track && <LockScreen track={track} covers={covers.length ? covers : [track.art]} controls={controls}
-      onUnlock={() => { setLocked(false); window.ZpLock?.unlock(); }} />}
+      hint={isIos ? 'swipe up to close' : undefined}
+      onUnlock={() => { if (isIos) closeWall(); else { setLocked(false); window.ZpLock?.unlock(); } }} />}
     {bars}
   </Forced.Provider>;
 }

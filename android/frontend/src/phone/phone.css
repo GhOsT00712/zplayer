@@ -291,3 +291,6 @@ button.pn-artist:active { color: var(--accent-text); }
   padding: 12px 14px; background: var(--surface-2); border-left: 4px solid var(--accent); color: var(--text);
   font: var(--w-body) 14px/1.4 var(--font-text); animation: row-in var(--t-enter) var(--ease-enter) backwards;
 }
+
+/* ---------- iPhone ---------- */
+.is-ios .lock-clock { top: calc(var(--inset-top) + 8px); }   /* below the Dynamic Island */

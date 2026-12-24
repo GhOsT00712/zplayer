@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-  ANDROID_REDIRECT, RELEASE_SHA1, WINDOWS_REDIRECT, explainSignInError, findClientId, isClientId, setupGuide, unknownAppFix,
+  ANDROID_REDIRECT, IOS_REDIRECT, RELEASE_SHA1, WINDOWS_REDIRECT, explainSignInError, findClientId, isClientId, setupGuide, unknownAppFix,
   type SetupInfo,
 } from '../src/core/setup';
 
@@ -39,6 +39,13 @@ describe('setupGuide', () => {
   it('gives Android the redirect, package and the phone\'s own SHA-1 when known', () => {
     expect(values(android)).toEqual([ANDROID_REDIRECT, 'io.zplayer.android', RELEASE_SHA1]);
     expect(values({ ...android, sha1: 'AA:BB' })).toContain('AA:BB');
+  });
+
+  it('gives iPhone its redirect URI and the bundle ID it was installed under', () => {
+    const ios: SetupInfo = { platform: 'ios', redirectUri: IOS_REDIRECT };
+    expect(values(ios)).toEqual([IOS_REDIRECT, 'io.zplayer.ios']);
+    expect(values({ ...ios, bundleId: 'io.zplayer.ios.ABC123' })).toEqual([IOS_REDIRECT, 'io.zplayer.ios.ABC123']);
+    expect(setupGuide(ios).everywhere.values?.map(v => v.value)).toEqual([WINDOWS_REDIRECT]);
   });
 
   it('shows how one Client ID covers the other platform', () => {

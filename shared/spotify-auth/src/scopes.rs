@@ -17,6 +17,8 @@ pub const SHARED: &[&str] = &[
 pub const WINDOWS_EXTRA: &[&str] = &["streaming"];
 /// Android plays through the Spotify app (App Remote).
 pub const ANDROID_EXTRA: &[&str] = &["app-remote-control"];
+/// So does the iPhone.
+pub const IOS_EXTRA: &[&str] = ANDROID_EXTRA;
 
 /// Space-separated scope string for the authorize URL.
 pub fn scope_string(extra: &[&str]) -> String {

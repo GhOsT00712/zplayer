@@ -71,8 +71,8 @@ targets:
         PRODUCT_BUNDLE_IDENTIFIER: io.zplayer.ios
         SWIFT_ACTIVE_COMPILATION_CONDITIONS: $(inherited) ZPLAYER_APP
         SWIFT_OBJC_BRIDGING_HEADER: Sources/zplayer-ios/Bridging-Header.h
-        # Spotify's SDK adds methods to system classes
-        OTHER_LDFLAGS: $(inherited) -ObjC
+        # No -ObjC, though Spotify's guide asks for it: its SDK is a dynamic framework now, and the flag
+        # links both copies of Tauri's Swift code in libapp.a, which fails on duplicate symbols
         ARCHS: [arm64]
         # x86_64 is only for the simulator on an Intel Mac
         VALID_ARCHS: arm64 x86_64

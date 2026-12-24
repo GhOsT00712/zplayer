@@ -47,6 +47,7 @@ jobs:
           ls "$app" "$app/PlugIns"
           plutil -p "$app/Info.plist"
           test -d "$app/PlugIns/ZPlayerWidget.appex"
+          test -f "$app/Frameworks/SpotifyiOS.framework/SpotifyiOS"
           for key in NSSupportsLiveActivities NSCameraUsageDescription NSLocalNetworkUsageDescription LSApplicationQueriesSchemes CFBundleURLTypes; do
             plutil -extract "$key" json -o - "$app/Info.plist"; echo
           done

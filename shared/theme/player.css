@@ -83,7 +83,7 @@
 .now > :not(.backdrop):not(.back-corner) { position: relative; z-index: 1; }
 
 .now-top { flex: none; display: flex; align-items: center; gap: var(--s2); padding: var(--s2) var(--gutter) 0; }
-.now-mode { margin-left: auto; }
+.now-mode { margin-left: auto; color: var(--text); } /* small text straight over the art: the accent is unreadable on many covers */
 
 .now-body {
   flex: 1;
@@ -100,7 +100,9 @@
 .now-copy { min-width: 0; }
 .now-title {
   margin: 0;
-  font: var(--w-light) var(--fs-now-title)/1.2 var(--font);   /* room for the bottoms of g and y: the clamp clips */
+  font: var(--w-light) var(--fs-now-title)/1.2 var(--font);
+  padding-bottom: .15em; /* room for the bottoms of g and y: the clamp clips */
+  margin-bottom: -.15em;
   letter-spacing: -.02em;
   display: -webkit-box;
   overflow-wrap: anywhere;
@@ -108,7 +110,7 @@
   -webkit-box-orient: vertical;
   overflow: hidden;
 }
-.now-artist { display: block; max-width: 100%; margin: 6px 0 0; font: var(--w-light) clamp(24px, 2.4vw, 34px)/1.2 var(--font); }
+.now-artist { display: block; max-width: 100%; margin: 6px 0 -.15em; font: var(--w-light) clamp(24px, 2.4vw, 34px)/1.2 var(--font); }
 .now-sub { display: block; margin: 6px 0 4px; font: var(--w-light) 20px/1.2 var(--font); color: var(--text-2); transition: color var(--t-fast); }
 button.now-artist { text-align: left; transition: color var(--t-fast); }
 @media (hover: hover) { button.now-artist:hover { color: var(--accent-text); } }

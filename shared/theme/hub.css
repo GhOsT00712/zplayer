@@ -28,6 +28,8 @@
   pointer-events: none; /* decorative: its tall line box overlaps the search box and pivot strip below */
 }
 
+.hub.is-plain .hub-title { margin-left: -.04em; font: var(--w-light) clamp(48px, 9vh, 84px)/1.15 var(--font); letter-spacing: -.03em; }
+
 .hub-title-probe { position: absolute; width: var(--title-step); height: 0; visibility: hidden; }
 
 .pivot-strip {

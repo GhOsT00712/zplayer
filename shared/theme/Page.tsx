@@ -1,4 +1,4 @@
-import { createContext, useContext, useEffect, type ReactNode } from 'react';
+import { createContext, useContext, useEffect, useLayoutEffect, useRef, type ReactNode } from 'react';
 import { BackButton } from './Controls';
 import { Backdrop } from './Player';
 import './page.css';
@@ -36,9 +36,21 @@ export function usePageBackground(url: string | undefined) {
   return !!set;
 }
 
-/** A page in the navigation stack. Hidden pages stay mounted so they keep pivot and scroll state. */
+/**
+ * A page in the navigation stack. Hidden pages stay mounted so they keep pivot and scroll state, and
+ * remember which control had the focus: going back returns to the row that opened the page.
+ */
 export function Route({ visible, children }: { visible: boolean; children: ReactNode }) {
-  return <div className="route" hidden={!visible}><RouteVisible.Provider value={visible}>{children}</RouteVisible.Provider></div>;
+  const ref = useRef<HTMLDivElement>(null);
+  const last = useRef<HTMLElement | null>(null);
+  useLayoutEffect(() => {
+    if (!visible) return;
+    const active = document.activeElement;
+    // Leave the focus alone when it's somewhere useful (the top menu, a search box that took it).
+    if (active && active !== document.body && !active.closest('.route[hidden]')) return;
+    (last.current?.isConnected ? last.current : ref.current)?.focus({ preventScroll: true });
+  }, [visible]);
+  return <div className="route" ref={ref} tabIndex={-1} hidden={!visible} onFocus={event => { last.current = event.target; }}><RouteVisible.Provider value={visible}>{children}</RouteVisible.Provider></div>;
 }
 
 /**

@@ -11,7 +11,7 @@
   --text-2: rgba(255, 255, 255, .6);
   --text-3: rgba(255, 255, 255, .45);
   --accent: #ff0097;      /* fills: progress, active buttons, selection */
-  --accent-text: #ff0097; /* accent as text, icons and focus rings: >= 4.5:1 on the page */
+  --accent-text: #ff38ae; /* accent as text, icons and focus rings: >= 4.5:1 on the page */
   --on-accent: #fff;      /* glyphs on an accent fill: >= 3:1 */
   --scrollbar: #333;
   /* app background behind every screen: a soft charcoal glow, darker at the edges */
@@ -78,7 +78,7 @@
   --text: #000;
   --text-2: rgba(0, 0, 0, .6);
   --text-3: rgba(0, 0, 0, .5);
-  --accent-text: #e30086;
+  --accent-text: #bf0071;
   --scrollbar: #c8c8c8;
   --bg-app: radial-gradient(ellipse 75% 70% at 52% 42%, #ffffff 0%, #f2f0f1 52%, #e2dfe0 100%);
   --back-ring: rgba(0, 0, 0, .45);
@@ -90,22 +90,22 @@
 
 /* accent presets, drawn from the Zune palette.
    --accent keeps the original colour for fills. --accent-text is that colour lightened (dark theme) or
-   darkened (light theme) just enough for 4.5:1 on the page background and 3:1 over the album-art scrim.
+   darkened (light theme) just enough for 4.5:1 everywhere on --bg-app (not just on black or white) and 3:1 over the album-art scrim.
    --on-accent is white where white reaches 3:1 on the fill, black otherwise. */
-:root[data-accent="magenta"] { --accent: #ff0097; --accent-text: #ff0097; --on-accent: #fff; }
+:root[data-accent="magenta"] { --accent: #ff0097; --accent-text: #ff38ae; --on-accent: #fff; }
 :root[data-accent="orange"]  { --accent: #f7941d; --accent-text: #f7941d; --on-accent: #000; }
-:root[data-accent="red"]     { --accent: #e51400; --accent-text: #e93726; --on-accent: #fff; }
+:root[data-accent="red"]     { --accent: #e51400; --accent-text: #ee6154; --on-accent: #fff; }
 :root[data-accent="blue"]    { --accent: #1ba1e2; --accent-text: #1ba1e2; --on-accent: #000; }
 :root[data-accent="green"]   { --accent: #60a917; --accent-text: #60a917; --on-accent: #000; }
-:root[data-accent="purple"]  { --accent: #a200ff; --accent-text: #b638ff; --on-accent: #fff; }
+:root[data-accent="purple"]  { --accent: #a200ff; --accent-text: #c560ff; --on-accent: #fff; }
 :root[data-accent="teal"]    { --accent: #00aba9; --accent-text: #00aba9; --on-accent: #000; }
-:root[data-accent="brown"]   { --accent: #a0522d; --accent-text: #ae6c4d; --on-accent: #fff; }
+:root[data-accent="brown"]   { --accent: #a0522d; --accent-text: #ba8268; --on-accent: #fff; }
 
-:root[data-theme="light"][data-accent="magenta"] { --accent-text: #e30086; }
-:root[data-theme="light"][data-accent="orange"]  { --accent-text: #aa6614; }
-:root[data-theme="light"][data-accent="red"]     { --accent-text: #e51400; }
-:root[data-theme="light"][data-accent="blue"]    { --accent-text: #157eb0; }
-:root[data-theme="light"][data-accent="green"]   { --accent-text: #4b8412; }
-:root[data-theme="light"][data-accent="purple"]  { --accent-text: #a200ff; }
-:root[data-theme="light"][data-accent="teal"]    { --accent-text: #008482; }
-:root[data-theme="light"][data-accent="brown"]   { --accent-text: #a0522d; }
+:root[data-theme="light"][data-accent="magenta"] { --accent-text: #bf0071; }
+:root[data-theme="light"][data-accent="orange"]  { --accent-text: #8d5511; }
+:root[data-theme="light"][data-accent="red"]     { --accent-text: #c51100; }
+:root[data-theme="light"][data-accent="blue"]    { --accent-text: #116992; }
+:root[data-theme="light"][data-accent="green"]   { --accent-text: #3e6e0f; }
+:root[data-theme="light"][data-accent="purple"]  { --accent-text: #9500eb; }
+:root[data-theme="light"][data-accent="teal"]    { --accent-text: #006e6c; }
+:root[data-theme="light"][data-accent="brown"]   { --accent-text: #984e2b; }

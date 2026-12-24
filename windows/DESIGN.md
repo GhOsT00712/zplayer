@@ -29,7 +29,7 @@ When it looks right, check it in the real app with `npm run tauri dev` (restart 
 | Change the background behind every screen | `tokens.css`: `--bg-app` (the charcoal glow; light theme has its own under `[data-theme="light"]`). |
 | Change or add an accent colour | `tokens.css`, the `data-accent` blocks (see "Accent colours" below), and the swatch list in `ThemeSwitch.tsx`. |
 | Change the default accent or theme | `src/app/usePrefs.ts` (`'magenta'`, `'dark'`) and the same defaults in `src/main.tsx`. |
-| Turn animations on or off | In the app: **settings → animations** (on, off, follow windows). The default (`'on'`) is in `src/app/usePrefs.ts`. "on" keeps animations even when Windows' **Animation effects** is off, which otherwise reaches the app as reduce-motion and stops the full-screen flips. |
+| Turn animations on or off | In the app: **settings → animations** (on, off, follow windows). The default (`'system'`, which follows Windows) is in `src/app/usePrefs.ts`. "on" keeps animations even when Windows' **Animation effects** is off, which otherwise reaches the app as reduce-motion and stops the full-screen flips. |
 | Change the font | `tokens.css`: `--font` (display: titles, rows) and `--font-text` (body, small caps). |
 | Make the huge page titles bigger or smaller | `tokens.css`: `--fs-hub`. Short windows use their own value in the `@media (max-height: 720px)` block below it. |
 | Change pivot header size | `tokens.css`: `--fs-pivot`. |
@@ -85,7 +85,7 @@ Each accent has three values in `tokens.css`, so text stays readable in both the
 
 ```css
 :root[data-accent="teal"]                    { --accent: #00aba9; --accent-text: #00aba9; --on-accent: #000; }
-:root[data-theme="light"][data-accent="teal"] { --accent-text: #008482; }
+:root[data-theme="light"][data-accent="teal"] { --accent-text: #006e6c; }
 ```
 
 - `--accent` is the colour itself, used for fills (progress, active buttons).
@@ -93,7 +93,8 @@ Each accent has three values in `tokens.css`, so text stays readable in both the
   contrast on the background: lighten it for dark theme, darken it for light theme.
 - `--on-accent` is the icon colour on an accent fill: white if white reaches 3 : 1, otherwise black.
 
-Check contrast with any WCAG contrast checker, against `#000` (dark) and `#fff` (light).
+Check contrast with any WCAG contrast checker, against `--bg-app`, the page's real
+background in each theme, not pure black or white: it is slightly grey, which costs some contrast.
 
 ## Before you ship a design change
 

@@ -1,4 +1,4 @@
-import { useState, type ClipboardEvent } from 'react';
+import { useRef, useState, type ClipboardEvent } from 'react';
 import { ANDROID_REDIRECT, IOS_REDIRECT, explainSignInError, findClientId, isClientId, setupGuide, waitingHint, type SetupInfo } from '@zplayer/library';
 import { copyText, useClipboardClientId } from '@zplayer/library/react';
 import { isIos } from '../../platform/ios';
@@ -55,6 +55,9 @@ const infoOf = (form: SignInForm): SetupInfo => isIos
 
 function ConnectForm({ form, dashboardOpened }: { form: SignInForm; dashboardOpened: boolean }) {
   const [note, setNote] = useState('');
+  /** The note is about the Client ID in the field. */
+  const [invalid, setInvalid] = useState(false);
+  const field = useRef<HTMLInputElement>(null);
   const info = infoOf(form);
   const problem = form.cause !== undefined ? explainSignInError(form.cause, info) : form.error;
 
@@ -62,6 +65,7 @@ function ConnectForm({ form, dashboardOpened }: { form: SignInForm; dashboardOpe
   // every return to the app, because the phone tells the user (iPhone asks them) each time an app reads the clipboard.
   const paste = useClipboardClientId(dashboardOpened && !form.clientId.trim() && !form.busy, id => {
     form.setClientId(id);
+    setInvalid(false);
     setNote('Client ID filled in from the clipboard. Tap connect to test it.');
   }, form.readClipboard);
   const pasteNow = () => void paste().then(id => {
@@ -73,29 +77,34 @@ function ConnectForm({ form, dashboardOpened }: { form: SignInForm; dashboardOpe
     if (!id) return;
     event.preventDefault();
     form.setClientId(id);
+    setInvalid(false);
     setNote('');
   };
   const connect = () => {
     const id = form.clientId.trim();
-    if (form.busy || !id) return;
+    if (form.busy) return;
     if (!isClientId(id)) {
-      setNote("That doesn't look like a Client ID. It's 32 letters and numbers on your app's page in the dashboard.");
+      setNote(id ? "That doesn't look like a Client ID. It's 32 letters and numbers on your app's page in the dashboard."
+        : 'Enter your Client ID first. The steps below show where to find it.');
+      setInvalid(true);
+      field.current?.focus();
       return;
     }
     setNote('');
+    setInvalid(false);
     form.connect();
   };
 
   return <>
-    <input className="zp-field" aria-label="Spotify Client ID" placeholder="client id" autoComplete="off" autoCapitalize="none"
+    <input ref={field} className="zp-field" aria-invalid={invalid || undefined} aria-describedby="client-id-note" aria-label="Spotify Client ID" placeholder="client id" autoComplete="off" autoCapitalize="none"
       spellCheck={false} inputMode="text" disabled={form.busy} value={form.clientId}
-      onChange={event => form.setClientId(event.target.value)} onPaste={onPaste} />
+      onChange={event => { form.setClientId(event.target.value); setInvalid(false); }} onPaste={onPaste} />
     <p className="zp-field-note">The Client ID from your app in the Spotify Developer Dashboard (the same one ZPLAYER for Windows uses).
       {!form.busy && <> <button type="button" className="text-link setup-copy" onClick={pasteNow}>paste</button></>}</p>
     <ActionButton icon={<PlusIcon />} label={form.busy ? 'waiting for spotify…' : 'connect'} onClick={connect} />
-    {form.busy ? <p className="setup-hint">{waitingHint(info)}</p>
-      : note ? <p className="setup-hint" role="status">{note}</p>
-      : problem && <p className="zp-error" role="alert">{problem}</p>}
+    {form.busy ? <p id="client-id-note" className="setup-hint" role="status">{waitingHint(info)}</p>
+      : note ? <p id="client-id-note" className="setup-hint" role={invalid ? 'alert' : 'status'}>{note}</p>
+      : problem && <p id="client-id-note" className="zp-error" role="alert">{problem}</p>}
   </>;
 }
 

@@ -1,7 +1,7 @@
 import { useRef, type CSSProperties, type PointerEvent } from 'react';
 import {
   Backdrop, BackButton, HeartIcon, NextIcon, PauseIcon, PlayIcon, PreviousIcon, QueueIcon, RepeatIcon, RoundButton,
-  ShuffleIcon, formatTime, type PlayerControls, type TrackInfo, type UpNextItem,
+  ShuffleIcon, formatTime, useLayer, type PlayerControls, type TrackInfo, type UpNextItem,
 } from '@zplayer/theme';
 import { DevicesIcon, WallIcon } from './icons';
 
@@ -50,18 +50,20 @@ export function PhoneNowPlaying({ track, controls, queue, queueOpen, onQueue, on
   const progress = track.durationMs ? controls.positionMs / track.durationMs : 0;
   const playIcon = controls.playing ? <PauseIcon /> : <PlayIcon />;
   const playLabel = controls.playing ? 'pause' : 'play';
+  const ref = useRef<HTMLDivElement>(null);
+  useLayer(ref);
   const swipeMain = useSwipe(direction => { if (direction < 0) onQueue(true); });
   const swipeQueue = useSwipe(direction => { if (direction > 0) onQueue(false); });
 
-  return <div className="pnow" role="dialog" aria-label="Now playing">
+  return <div ref={ref} tabIndex={-1} className="pnow" role="dialog" aria-modal="true" aria-label="Now playing">
     <Backdrop src={track.art} variant="now" />
     <BackButton onClick={queueOpen ? () => onQueue(false) : onClose} />
 
-    <div className="pn-main" {...swipeMain}>
+    <div className="pn-main" inert={queueOpen} {...swipeMain}>
       <header className="pn-head" key={track.title}>
         {onArtist
-          ? <button type="button" className="pn-artist" onClick={onArtist}>{track.artist}</button>
-          : <h1 className="pn-artist">{track.artist}</h1>}
+          ? <button type="button" className="pn-artist" onClick={onArtist}><span>{track.artist}</span></button>
+          : <p className="pn-artist"><span>{track.artist}</span></p>}
         <p className="pn-album">{track.album}</p>
       </header>
 
@@ -73,7 +75,7 @@ export function PhoneNowPlaying({ track, controls, queue, queueOpen, onQueue, on
           {controls.onShuffle && <RoundButton label="shuffle" size="sm" active={controls.shuffle} onClick={controls.onShuffle}><ShuffleIcon /></RoundButton>}
           {controls.onRepeat && <RoundButton label={`repeat ${controls.repeat ?? 'off'}`} size="sm" active={(controls.repeat ?? 'off') !== 'off'}
             onClick={controls.onRepeat}><RepeatIcon one={controls.repeat === 'one'} /></RoundButton>}
-          {controls.onLike && <RoundButton label={controls.liked ? 'unlike' : 'like'} size="sm" active={controls.liked}
+          {controls.onLike && <RoundButton label="like" title={controls.liked ? 'unlike' : 'like'} size="sm" active={controls.liked}
             onClick={controls.onLike}><HeartIcon filled={controls.liked} /></RoundButton>}
           {onDevices && <RoundButton label="devices" size="sm" onClick={onDevices}><DevicesIcon /></RoundButton>}
           {onWall && <RoundButton label="album wall" size="sm" onClick={onWall}><WallIcon /></RoundButton>}
@@ -83,14 +85,14 @@ export function PhoneNowPlaying({ track, controls, queue, queueOpen, onQueue, on
       <div className="pn-seek">
         <input type="range" className="seek" min={0} max={track.durationMs || 1} step={1000}
           value={Math.min(controls.positionMs, track.durationMs)} style={{ '--p': progress } as CSSProperties}
-          aria-label="Seek" disabled={!controls.onSeek} onChange={event => controls.onSeek?.(Number(event.target.value))} />
+          aria-label="Seek" aria-valuetext={`${formatTime(controls.positionMs)} of ${formatTime(track.durationMs)}`} disabled={!controls.onSeek} onChange={event => controls.onSeek?.(Number(event.target.value))} />
         <div className="pn-times">
           <span>{formatTime(controls.positionMs)}</span>
           <span>−{formatTime(track.durationMs - controls.positionMs)}</span>
         </div>
       </div>
 
-      <p className="pn-title" key={`t-${track.title}`}>{track.title}</p>
+      <h1 className="pn-title" key={`t-${track.title}`}>{track.title}</h1>
 
       <div className="pn-controls">
         <div className="pn-transport">
@@ -101,7 +103,7 @@ export function PhoneNowPlaying({ track, controls, queue, queueOpen, onQueue, on
       </div>
     </div>
 
-    <section className={`pn-queue${queueOpen ? ' is-open' : ''}`} aria-label="Up next" aria-hidden={!queueOpen} {...swipeQueue}>
+    <section className={`pn-queue${queueOpen ? ' is-open' : ''}`} aria-label="Up next" inert={!queueOpen} {...swipeQueue}>
       <h2 className="pn-queue-title">up next</h2>
       <div className="pn-queue-list">
         <p className="t-meta pane-label">playing</p>
@@ -112,7 +114,7 @@ export function PhoneNowPlaying({ track, controls, queue, queueOpen, onQueue, on
         <p className="t-meta pane-label">next</p>
         {queue.length ? <ol className="pn-next">
           {queue.map((item, i) => <li key={`${item.title}-${i}`}>
-            <button type="button" className="next-row" onClick={() => onPick(i)} tabIndex={queueOpen ? 0 : -1}>
+            <button type="button" className="next-row" onClick={() => onPick(i)}>
               <img src={item.art} alt="" />
               <span className="next-copy"><span className="next-title truncate">{item.title}</span><span className="t-meta truncate">{item.artist}</span></span>
             </button>

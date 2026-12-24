@@ -1,6 +1,7 @@
-import { useState, type CSSProperties } from 'react';
+import { useRef, useState, type CSSProperties } from 'react';
 import { BackButton, RoundButton } from './Controls';
 import { FullscreenIcon, HeartIcon, NextIcon, PauseIcon, PlayIcon, PreviousIcon, QueueIcon, RepeatIcon, ShuffleIcon, VolumeIcon } from './Icons';
+import { useLayer } from './layer';
 import './player.css';
 
 export interface TrackInfo { title: string; artist: string; album: string; art: string; durationMs: number }
@@ -48,7 +49,7 @@ export function MiniPlayer({ track, controls, onOpen }: { track: TrackInfo; cont
   const progress = track.durationMs ? controls.positionMs / track.durationMs : 0;
   return <div className="mini" data-no-swipe>
     <div className="mini-progress" style={{ '--p': progress } as CSSProperties} />
-    <button type="button" className="mini-open" onClick={onOpen} aria-label="Open now playing">
+    <button type="button" className="mini-open" onClick={onOpen} aria-label={`now playing: ${track.title}, ${track.artist}`}>
       <img className="mini-art" src={track.art} alt="" />
       <span className="mini-copy">
         <span className="t-meta t-accent truncate">{controls.modeLabel}</span>
@@ -81,8 +82,10 @@ export function NowPlaying({ track, controls, background, upNext, onClose, onPic
   onFullscreen?: () => void;
 }) {
   const [queueOpen, setQueueOpen] = useState(false);
+  const ref = useRef<HTMLDivElement>(null);
+  useLayer(ref);
   const progress = track.durationMs ? controls.positionMs / track.durationMs : 0;
-  return <div className={`now${upNext ? '' : ' no-queue'}`} role="dialog" aria-label="Now playing">
+  return <div ref={ref} tabIndex={-1} className={`now${upNext ? '' : ' no-queue'}`} role="dialog" aria-modal="true" aria-label="Now playing">
     <Backdrop src={background ?? track.art} variant="now" />
 
     <BackButton onClick={onClose} variant="now" />
@@ -109,7 +112,7 @@ export function NowPlaying({ track, controls, background, upNext, onClose, onPic
           <span className="t-meta now-time">{formatTime(controls.positionMs)}</span>
           <input type="range" className="seek" min={0} max={track.durationMs || 1} step={1000}
             value={Math.min(controls.positionMs, track.durationMs)} style={{ '--p': progress } as CSSProperties}
-            aria-label="Seek" disabled={!controls.onSeek} onChange={event => controls.onSeek?.(Number(event.target.value))} />
+            aria-label="Seek" aria-valuetext={`${formatTime(controls.positionMs)} of ${formatTime(track.durationMs)}`} disabled={!controls.onSeek} onChange={event => controls.onSeek?.(Number(event.target.value))} />
           <span className="t-meta now-time">-{formatTime(track.durationMs - controls.positionMs)}</span>
         </div>
 
@@ -125,13 +128,13 @@ export function NowPlaying({ track, controls, background, upNext, onClose, onPic
             <RepeatIcon one={controls.repeat === 'one'} />
           </RoundButton>}
           <span className="now-spacer" />
-          {controls.onLike && <RoundButton label={controls.liked ? 'unlike' : 'like'} onClick={controls.onLike} size="sm" active={controls.liked}>
+          {controls.onLike && <RoundButton label="like" title={controls.liked ? 'unlike' : 'like'} onClick={controls.onLike} size="sm" active={controls.liked}>
             <HeartIcon filled={controls.liked} />
           </RoundButton>}
           {controls.onVolume && <label className="now-volume">
             <VolumeIcon />
             <input type="range" className="seek seek-sm" min={0} max={1} step={.01} value={controls.volume ?? 1}
-              style={{ '--p': controls.volume ?? 1 } as CSSProperties} aria-label="Volume"
+              style={{ '--p': controls.volume ?? 1 } as CSSProperties} aria-label="Volume" aria-valuetext={`${Math.round((controls.volume ?? 1) * 100)}%`}
               onChange={event => controls.onVolume?.(Number(event.target.value))} />
           </label>}
           {upNext && <span className="now-queue-toggle">

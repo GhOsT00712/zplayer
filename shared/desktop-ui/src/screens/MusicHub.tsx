@@ -1,7 +1,7 @@
 import { PAGE_SIZE } from '@zplayer/library';
 import { useLibraryContext, useAlbums, useArtists, useHistory, usePlaylists, useSongs } from '@zplayer/library/react';
 import { DataView, Hub, List, Row, type PivotItem } from '@zplayer/theme';
-import { artOf, artistNames } from '../format';
+import { artOf, artistNames, waitOf } from '../format';
 import { PIVOT } from '../routes';
 import { Infinite, SongRows, stateOfValue, type Ctx } from './common';
 
@@ -50,7 +50,7 @@ function PlaylistsPane({ ctx }: { ctx: Ctx }) {
   const playlists = usePlaylists();
   const items = playlists.data ?? [];
   return <DataView state={stateOfValue(playlists) === 'normal' && !items.length ? 'empty' : stateOfValue(playlists)}
-    empty="you have no playlists yet" onRetry={playlists.retry}>
+    empty="you have no playlists yet" retryAfter={waitOf(playlists.error)} onRetry={playlists.retry}>
     <List label="playlists">
       {items.map((playlist, i) => <Row key={playlist.id} index={i} title={playlist.title} art={artOf(playlist.artwork)}
         meta={playlist.owner ? `by ${playlist.owner}` : undefined}
@@ -64,8 +64,8 @@ export function MusicHub({ ctx, pivot = PIVOT.songs }: { ctx: Ctx; pivot?: numbe
     { id: 'songs', label: 'songs', render: () => <SongsPane ctx={ctx} /> },
     { id: 'history', label: 'history', render: () => <HistoryPane ctx={ctx} /> },
     { id: 'albums', label: 'albums', render: () => <AlbumsPane ctx={ctx} /> },
-    { id: 'artists', label: 'artists', render: () => <ArtistsPane ctx={ctx} /> },
     { id: 'playlists', label: 'playlists', render: () => <PlaylistsPane ctx={ctx} /> },
+    { id: 'artists', label: 'artists', render: () => <ArtistsPane ctx={ctx} /> },
   ];
-  return <Hub title="music" items={pivots} initial={pivot} inputEnabled={ctx.inputEnabled} onBack={ctx.back} />;
+  return <Hub title="music" items={pivots} initial={pivot} inputEnabled={ctx.inputEnabled} onBack={ctx.back} onPivot={ctx.onPivot} plain={ctx.menuHasPivots} />;
 }

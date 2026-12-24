@@ -1,4 +1,4 @@
-import { useEffect, useRef, type CSSProperties, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { BackButton } from './Controls';
 import { BackIcon, SearchIcon } from './Icons';
 import './screens.css';
@@ -41,7 +41,7 @@ function HomeTileButton({ tile, index }: { tile: HomeTile; index: number }) {
   return <button type="button" className={`qp-tile${tile.big ? ' is-big' : ''}${kind}`} style={stagger(index)}
     onClick={tile.onClick} title={tile.label} aria-label={tile.label}>
     {tile.icon ? <>{tile.icon}<span className="qp-tile-label">{tile.label}</span></>
-      : tile.art ? <img src={tile.art} alt="" draggable={false} />
+      : tile.art ? <><img src={tile.art} alt="" draggable={false} /><span className="qp-tile-caption truncate" aria-hidden="true">{tile.label}</span></>
       : <span className="qp-tile-label">{tile.label}</span>}
   </button>;
 }
@@ -84,11 +84,14 @@ export function HomeScreen({ menu, sections, onBack }: { menu?: MenuEntry[]; sec
     el.addEventListener('wheel', onWheel, { passive: true });
     return () => el.removeEventListener('wheel', onWheel);
   }, []);
+  const [focused, setFocused] = useState<{ section: string; name: string }>();
   let index = 0;
   return <div className="home">
     {menu && <TopMenu menu={menu} onBack={onBack} stack />}
     <div className="home-panorama" ref={panorama}>
-      {sections.map(section => <section key={section.title} className={`qp-section${section.alignEnd ? ' is-end' : ''}`}>
+      {sections.map(section => <section key={section.title} className={`qp-section${section.alignEnd ? ' is-end' : ''}`}
+        onFocus={event => setFocused({ section: section.title, name: event.target.closest('.qp-tile:not(.is-icon)')?.getAttribute('aria-label') ?? '' })}
+        onBlur={() => setFocused(undefined)}>
         <h2 className={`qp-title${section.accent ? ' is-accent' : ''}`}>{section.title}</h2>
         {section.tiles.length === 0 && section.empty
           ? <p className="qp-empty">{section.empty}</p>
@@ -97,6 +100,7 @@ export function HomeScreen({ menu, sections, onBack }: { menu?: MenuEntry[]; sec
               {section.hint && <p className="qp-hint">{section.hint}</p>}
               {Array.from({ length: section.placeholders ?? 0 }, (_, i) => <span key={`p${i}`} className="qp-placeholder" aria-hidden="true" />)}
             </div>}
+        {focused?.section === section.title && focused.name && <p className="qp-name" aria-hidden="true">{focused.name}</p>}
       </section>)}
     </div>
   </div>;
@@ -164,10 +168,33 @@ function Skeleton({ variant }: { variant: 'rows' | 'tiles' }) {
   </ul>;
 }
 
+/** Spotify's rate limit: counts the wait down, then tries again by itself. */
+function RateLimited({ seconds, onRetry }: { seconds: number; onRetry?: () => void }) {
+  const [left, setLeft] = useState(seconds);
+  const retry = useRef(onRetry);
+  retry.current = onRetry;
+  useEffect(() => {
+    const end = Date.now() + seconds * 1000;
+    const timer = window.setInterval(() => {
+      const next = Math.max(0, Math.ceil((end - Date.now()) / 1000));
+      setLeft(next);
+      if (next) return;
+      window.clearInterval(timer);
+      retry.current?.();
+    }, 1000);
+    return () => window.clearInterval(timer);
+  }, [seconds]);
+  return <div className="state-msg">
+    <p className="state-title">taking a short break</p>
+    <p className="state-body">Spotify asked us to slow down.{onRetry && (left ? ` Trying again in ${left} ${left === 1 ? 'second' : 'seconds'}.` : ' Trying again…')}</p>
+    {onRetry && <button type="button" className="text-link" onClick={onRetry}>try now</button>}
+  </div>;
+}
+
 /**
  * Wraps a data list and shows one of the four non-normal states instead:
  * loading (skeleton, no spinner), empty (one lowercase sentence), error (sentence + retry),
- * rate-limited (sentence with the Retry-After wait).
+ * rate-limited (the wait counts down, then the list tries again).
  */
 export function DataView({ state, empty, variant = 'rows', retryAfter = 30, onRetry, children }: {
   state: DataState;
@@ -185,10 +212,7 @@ export function DataView({ state, empty, variant = 'rows', retryAfter = 30, onRe
       <p className="state-body">Check your connection, then try again.</p>
       {onRetry && <button type="button" className="text-link" onClick={onRetry}>retry</button>}
     </div>;
-    case 'rate-limited': return <div className="state-msg">
-      <p className="state-title">taking a short break</p>
-      <p className="state-body">Spotify asked us to slow down. Trying again in {retryAfter} seconds.</p>
-    </div>;
+    case 'rate-limited': return <RateLimited seconds={retryAfter} onRetry={onRetry} />;
     default: return <>{children}</>;
   }
 }

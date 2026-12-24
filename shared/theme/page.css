@@ -25,6 +25,8 @@
   margin: 0;
   font: var(--w-light) clamp(44px, 6vw, 88px)/1 var(--font);
   letter-spacing: -.03em;
+  padding-bottom: .2em; /* the clamp clips: room for the bottoms of g and y */
+  margin-bottom: -.2em;
   display: -webkit-box;
   -webkit-line-clamp: 2;
   -webkit-box-orient: vertical;

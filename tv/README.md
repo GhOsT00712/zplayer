@@ -20,7 +20,7 @@ For a signed APK, follow the [Android signing instructions](../android/app/READM
 Use the scanner in ZPLAYER. No PC or ADB connection is needed for pairing. The [legacy browser relay](relay/README.md) is for older builds only.
 
 1. Put both devices on the same local IPv4 network. Sign in to ZPLAYER on the phone.
-2. Open ZPLAYER TV and select **ZPLAYER app**.
+2. Open ZPLAYER TV and select **show code**.
 3. On the phone, choose **settings → connect TV**, grant camera and local network access if prompted, scan your own TV and approve Spotify.
 4. In TV settings, select a playback device. If the TV is missing, choose **open Spotify**, start playback there, and return. Restricted devices cannot be selected.
 

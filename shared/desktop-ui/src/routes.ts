@@ -1,7 +1,7 @@
 import type { Playlist } from '@zplayer/library';
 
-/** Music hub pivots, in order. History sits right after songs. */
-export const PIVOT = { songs: 0, history: 1, albums: 2, artists: 3, playlists: 4 } as const;
+/** Music hub pivots, in the order of every app's menu. History sits right after songs. */
+export const PIVOT = { songs: 0, history: 1, albums: 2, playlists: 3, artists: 4 } as const;
 
 export type RouteName =
   | { kind: 'home' }

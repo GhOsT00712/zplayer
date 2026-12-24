@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { invoke, isTauri } from '@tauri-apps/api/core';
 import { messageOf } from '@zplayer/library';
-import { Section, TextPage } from '@zplayer/theme';
+import { ConfirmButton, Section, TextPage } from '@zplayer/theme';
 import { isIos } from '../../platform/ios';
 import { Choices, Swatches } from '../../phone/Choices';
 import type { Ctx } from './common';
@@ -52,7 +52,7 @@ export function SettingsPage({ ctx }: { ctx: Ctx }) {
     </Section>}
     <Section title="account">
       <p>Signed in to Spotify as {ctx.account?.name ?? 'your account'}.</p>
-      <button type="button" className="text-link" onClick={ctx.signOut}>sign out</button>
+      <ConfirmButton label="sign out" onConfirm={ctx.signOut} />
     </Section>
     <Section title="diagnostics">
       <p>Spotify app, App Remote and WebView details for troubleshooting.</p>

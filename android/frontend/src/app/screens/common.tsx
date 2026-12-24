@@ -4,7 +4,7 @@ import { useLiked, type InfiniteList, type Value } from '@zplayer/library/react'
 import { DataView, List, LoadingRow, Row, formatTime, type DataState } from '@zplayer/theme';
 import type { usePrefs } from '../../platform/usePrefs';
 import type { RemoteSnapshot } from '../../playback/appRemoteEngine';
-import { artOf, artistNames, statusOf } from '../format';
+import { artOf, artistNames, statusOf, waitOf } from '../format';
 import type { RouteName } from '../routes';
 
 /** What the phone's engines add to PlaybackEngine. */
@@ -49,19 +49,19 @@ export function stateOfValue(value: Value<unknown>): DataState {
 }
 
 /** DataView that lets the review panel force a state. */
-export function Data({ state, empty, onRetry, tiles, children }: {
-  state: DataState; empty: string; onRetry?: () => void; tiles?: boolean; children: ReactNode;
+export function Data({ state, empty, retryAfter, onRetry, tiles, children }: {
+  state: DataState; empty: string; retryAfter?: number; onRetry?: () => void; tiles?: boolean; children: ReactNode;
 }) {
   const forced = useContext(Forced);
   return <DataView state={forced.state !== 'normal' ? forced.state : state} empty={empty} variant={tiles ? 'tiles' : 'rows'}
-    onRetry={forced.state !== 'normal' ? forced.retry : onRetry}>{children}</DataView>;
+    retryAfter={retryAfter} onRetry={forced.state !== 'normal' ? forced.retry : onRetry}>{children}</DataView>;
 }
 
 /** An infinite list: rows, then a sentinel row that loads the next page as it nears the screen. */
 export function Infinite<T>({ list, empty, label, children }: {
   list: InfiniteList<T>; empty: string; label: string; children: (items: T[]) => ReactNode;
 }) {
-  return <Data state={stateOf(list)} empty={empty} onRetry={list.retry}>
+  return <Data state={stateOf(list)} empty={empty} retryAfter={waitOf(list.error)} onRetry={list.retry}>
     <List label={label}>
       {children(list.items)}
       {list.error ? <LoadingRow failed onRetry={list.retry} sentinelRef={list.sentinelRef} />

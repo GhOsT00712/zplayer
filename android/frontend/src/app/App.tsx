@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { fetchAccount, messageOf, type Song } from '@zplayer/library';
 import { useAccount, useLibraryContext, useLibrarySync, useLiked, usePlayback, usePlaylists, useSongs } from '@zplayer/library/react';
-import { MiniPlayer, PageBackground, accents, Route, Shell, type DataState, type PlayerControls, type TrackInfo } from '@zplayer/theme';
+import { MiniPlayer, PageBackground, Route, Shell, accents, spacePressesButton, type DataState, type PlayerControls, type TrackInfo } from '@zplayer/theme';
 import { LockScreen } from '../phone/LockScreen';
 import { PhoneNowPlaying } from '../phone/PhoneNowPlaying';
 import { EdgeBack, SystemBars } from '../phone/SystemBars';
@@ -185,7 +185,9 @@ export function App({ runtime }: { runtime: Runtime }) {
         event.preventDefault();
         back();
       }
-      if (event.key === ' ' && !typing && (nowOpen || locked)) { event.preventDefault(); run(() => engine.toggle()); }
+      // Space presses the button a keyboard is on; anywhere else it plays or pauses.
+      const onButton = spacePressesButton(event.target);
+      if (event.key === ' ' && !typing && !onButton && (nowOpen || locked)) { event.preventDefault(); run(() => engine.toggle()); }
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);

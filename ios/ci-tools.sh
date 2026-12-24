@@ -15,3 +15,20 @@ for tool in idevicesyslog pod; do
   command -v "$tool" || { printf '#!/bin/sh\nexit 0\n' > "$bin/$tool"; chmod +x "$bin/$tool"; }
 done
 echo "$bin" >> "$GITHUB_PATH"
+
+# On an Intel Mac, Tauri asks xcodebuild for a simulator *named* "Any iOS Simulator Device", which
+# Xcode 26 no longer accepts. This asks for the same thing in the way it does.
+if [ "$(uname -m)" = x86_64 ]; then
+  cat > "$bin/xcodebuild" <<'SH'
+#!/bin/bash
+args=()
+for arg in "$@"; do
+  case "$arg" in
+    *"Any iOS Simulator Device"*) arg='generic/platform=iOS Simulator' ;;
+  esac
+  args+=("$arg")
+done
+exec /usr/bin/xcodebuild "${args[@]}"
+SH
+  chmod +x "$bin/xcodebuild"
+fi

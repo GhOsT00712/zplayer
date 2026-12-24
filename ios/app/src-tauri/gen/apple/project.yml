@@ -17,7 +17,6 @@ settings:
     SWIFT_VERSION: "5.0"
     MARKETING_VERSION: 0.3.0
     CURRENT_PROJECT_VERSION: 0.3.0
-    TARGETED_DEVICE_FAMILY: "1"
     ENABLE_BITCODE: false
 targets:
   zplayer-ios_iOS:
@@ -69,6 +68,8 @@ targets:
       base:
         PRODUCT_NAME: ZPLAYER
         PRODUCT_BUNDLE_IDENTIFIER: io.zplayer.ios
+        # on each target, because XcodeGen sets iPhone and iPad there
+        TARGETED_DEVICE_FAMILY: "1"
         SWIFT_ACTIVE_COMPILATION_CONDITIONS: $(inherited) ZPLAYER_APP
         SWIFT_OBJC_BRIDGING_HEADER: Sources/zplayer-ios/Bridging-Header.h
         # No -ObjC, though Spotify's guide asks for it: its SDK is a dynamic framework now, and the flag
@@ -119,6 +120,8 @@ targets:
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: io.zplayer.ios.widget
+        # on each target, because XcodeGen sets iPhone and iPad there
+        TARGETED_DEVICE_FAMILY: "1"
         SKIP_INSTALL: true
   # Tests that need no app: the TV code, the card's 4 KB limit and pictures of the card.
   ZPlayerTests:

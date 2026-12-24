@@ -49,7 +49,7 @@ jobs:
           test -d "$app/PlugIns/ZPlayerWidget.appex"
           test -f "$app/Frameworks/SpotifyiOS.framework/SpotifyiOS"
           for key in NSSupportsLiveActivities NSCameraUsageDescription NSLocalNetworkUsageDescription LSApplicationQueriesSchemes CFBundleURLTypes; do
-            plutil -extract "$key" json -o - "$app/Info.plist"; echo
+            plutil -extract "$key" xml1 -o - "$app/Info.plist" > /dev/null || { echo "missing $key"; exit 1; }
           done
       - uses: actions/upload-artifact@v4
         with: { name: ZPLAYER-ios-unsigned, path: dist/*.ipa, if-no-files-found: error }

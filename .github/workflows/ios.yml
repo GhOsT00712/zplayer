@@ -67,8 +67,9 @@ jobs:
         with: { workspaces: 'ios/app/src-tauri -> target' }
       - run: xcodebuild -version && (command -v xcodegen || brew install xcodegen)
       - run: npm ci
-      - run: cargo test --lib --manifest-path ios/app/src-tauri/Cargo.toml
       - run: npm run simulator --workspace zplayer-ios-app
+      # after the build, because the app only compiles once its web files exist
+      - run: cargo test --lib --manifest-path ios/app/src-tauri/Cargo.toml
       - name: Start a simulator
         run: |
           id=$(xcrun simctl list devices available --json | jq -r '[.devices[][] | select(.name | test("^iPhone [0-9]+ Pro$"))] | last | .udid')

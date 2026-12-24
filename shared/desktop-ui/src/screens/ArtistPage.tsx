@@ -1,6 +1,6 @@
 import { useArtist } from '@zplayer/library/react';
 import { DataView, DetailPage, EmptyState, List, Section } from '@zplayer/theme';
-import { artOf } from '../format';
+import { artOf, waitOf } from '../format';
 import { SongRows, stateOfValue, type Ctx } from './common';
 
 /** Your songs by one artist, grouped by album. */
@@ -12,7 +12,7 @@ export function ArtistPage({ ctx, id, name }: { ctx: Ctx; id: string; name: stri
   return <DetailPage onBack={ctx.back} background={first?.artwork} art={artOf(first?.artwork)} kicker="artist"
     title={page?.artist.name ?? name}
     meta={page ? `${page.artist.songCount} ${page.artist.songCount === 1 ? 'song' : 'songs'} in your library` : undefined}>
-    <DataView state={state} empty="" onRetry={artist.retry}>
+    <DataView state={state} empty="" retryAfter={waitOf(artist.error)} onRetry={artist.retry}>
       {page && page.albums.length
         ? page.albums.map(group => <Section key={group.album.id} title={group.album.name.toLowerCase()}>
             <List label={group.album.name}>

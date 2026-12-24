@@ -2,7 +2,7 @@ import { getCurrentWindow } from '@tauri-apps/api/window';
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { messageOf, type PlaybackEngine } from '@zplayer/library';
 import { useAccount, useLiked, useLibrarySync, usePlayback, usePlaylists, useSongs } from '@zplayer/library/react';
-import { MiniPlayer, Mosaic, NowPlaying, PageBackground, Route, Shell, TopMenu, WindowControls, type FullscreenAdapter, type PlayerControls } from '@zplayer/theme';
+import { MiniPlayer, Mosaic, NowPlaying, PageBackground, Route, Shell, TopMenu, WindowControls, spacePressesButton, type FullscreenAdapter, type PlayerControls } from '@zplayer/theme';
 import type { Environment } from '../platform/environment';
 import { usePrefs } from '@zplayer/desktop-ui/usePrefs';
 import type { SdkEngine } from '../playback/sdkEngine';
@@ -29,13 +29,12 @@ const windowFullscreen: FullscreenAdapter = {
   exit: () => getCurrentWindow().setFullscreen(false),
 };
 
-/** The top menu word that owns a screen. History belongs to songs. */
+/** The top menu word that owns a screen. */
 function sectionOf(route: RouteName): string | undefined {
   switch (route.kind) {
     case 'home': return undefined;
     case 'music':
-      return route.pivot === PIVOT.albums ? 'albums' : route.pivot === PIVOT.artists ? 'artists'
-        : route.pivot === PIVOT.playlists ? 'playlists' : 'songs';
+      return Object.keys(PIVOT)[route.pivot ?? 0];
     case 'album': return 'albums';
     case 'artist': return 'artists';
     case 'playlist': return 'playlists';
@@ -121,6 +120,7 @@ export function App({ engine, environment }: { engine: SdkEngine & PlaybackEngin
 
   const open = useCallback((route: RouteName) => setStack(s => [...s, { key: nextKey.current++, route }]), []);
   const back = useCallback(() => setStack(s => s.length > 1 ? s.slice(0, -1) : s), []);
+  const onPivot = useCallback((pivot: number) => setStack(s => s.map((entry, i) => i === s.length - 1 && entry.route.kind === 'music' ? { ...entry, route: { ...entry.route, pivot } } : entry)), []);
   const closeFull = useCallback(() => setFullOpen(false), []);
 
   // Keys: Esc / Backspace / Alt+← / mouse back go back (closing full screen, then now playing first).
@@ -135,6 +135,8 @@ export function App({ engine, environment }: { engine: SdkEngine & PlaybackEngin
       const typing = event.target instanceof HTMLInputElement && !['range', 'checkbox'].includes(event.target.type);
       if (typing && event.key !== 'Escape') return;
       const key = event.key.toLowerCase();
+      // Space presses the button the keyboard is on; anywhere else it plays or pauses.
+      if (key === ' ' && spacePressesButton(event.target)) return;
       if (key === 'escape' || key === 'backspace' || (event.altKey && key === 'arrowleft')) {
         event.preventDefault();
         if (!event.repeat) goBack();
@@ -207,6 +209,7 @@ export function App({ engine, environment }: { engine: SdkEngine & PlaybackEngin
   const sections: { label: string; route?: RouteName }[] = [
     { label: 'now playing' },
     { label: 'songs', route: { kind: 'music', pivot: PIVOT.songs } },
+    { label: 'history', route: { kind: 'music', pivot: PIVOT.history } },
     { label: 'albums', route: { kind: 'music', pivot: PIVOT.albums } },
     { label: 'playlists', route: { kind: 'music', pivot: PIVOT.playlists } },
     { label: 'artists', route: { kind: 'music', pivot: PIVOT.artists } },
@@ -245,7 +248,7 @@ export function App({ engine, environment }: { engine: SdkEngine & PlaybackEngin
       {stack.map((entry, i) => {
         const top = i === stack.length - 1;
         const ctx: Ctx = {
-          engine, prefs, open, back, inputEnabled: top && !nowOpen && !fullOpen, action, busy, sync,
+          engine, prefs, open, back, onPivot, menuHasPivots: true, inputEnabled: top && !nowOpen && !fullOpen, action, busy, sync,
           playingId: song?.id,
         };
         return <Route key={entry.key} visible={top}>{page(entry.route, ctx)}</Route>;

@@ -16,7 +16,7 @@ type Direction = 'next' | 'prev';
  * pivot headers, and one content pane. Switch pivots with header clicks, arrow keys,
  * Ctrl+Tab, horizontal wheel / trackpad swipe, or click-and-drag.
  */
-export function Hub({ title, items, initial = 0, brand, actions, background, footer, inputEnabled = true, onBack, subheader }: {
+export function Hub({ title, items, initial = 0, brand, actions, background, footer, inputEnabled = true, onBack, subheader, onPivot, plain }: {
   title: string;
   items: PivotItem[];
   initial?: number;
@@ -33,19 +33,33 @@ export function Hub({ title, items, initial = 0, brand, actions, background, foo
   onBack?: () => void;
   /** Rendered between the title and the pivot headers (for example the search box). */
   subheader?: ReactNode;
+  /** Told which pivot is showing after every switch, so a menu elsewhere can follow. */
+  onPivot?: (index: number) => void;
+  /** The app's own menu already lists the pivots: a small title names the current one and the headers go. */
+  plain?: boolean;
 }) {
   const [active, setActive] = useState(initial);
   const [direction, setDirection] = useState<Direction>('next');
   const [seq, setSeq] = useState(0);
   const rootRef = useRef<HTMLDivElement>(null);
   const count = items.length;
+  // Switching remounts the headers and the pane. If focus was in either, hand it to the new header.
+  const refocus = useRef(false);
+  const noteFocus = () => { refocus.current = !!document.activeElement?.closest('.pivot-strip, .pivot-pane') && !!rootRef.current?.contains(document.activeElement); };
+  useLayoutEffect(() => {
+    if (!refocus.current) return;
+    refocus.current = false;
+    rootRef.current?.querySelector<HTMLElement>(plain ? '.pivot-pane' : '.pivot-header[aria-selected="true"]')?.focus({ preventScroll: true });
+  }, [seq, plain]);
 
   const goTo = useCallback((index: number, dir: Direction) => {
+    noteFocus();
     setActive(index);
     setDirection(dir);
     setSeq(s => s + 1);
   }, []);
   const step = useCallback((delta: 1 | -1) => {
+    noteFocus();
     setActive(current => {
       const next = (current + delta + count) % count;
       setDirection(delta > 0 ? 'next' : 'prev');
@@ -53,6 +67,10 @@ export function Hub({ title, items, initial = 0, brand, actions, background, foo
       return next;
     });
   }, [count]);
+
+  const pivotRef = useRef(onPivot);
+  pivotRef.current = onPivot;
+  useEffect(() => { if (seq) pivotRef.current?.(active); }, [seq, active]);
 
   usePivotInput(rootRef, step, inputEnabled);
 
@@ -75,12 +93,12 @@ export function Hub({ title, items, initial = 0, brand, actions, background, foo
 
   const item = items[active];
   if (!item) return null;
-  const shift = cycle ? -Math.min(active * cycle.step, cycle.word * 0.55) : 0;
+  const shift = plain ? 0 : cycle ? -Math.min(active * cycle.step, cycle.word * 0.55) : 0;
   const titleStyle = {
-    '--title-x': cycle ? `${shift}px` : `calc(${-active} * var(--title-step))`,
+    '--title-x': cycle || plain ? `${shift}px` : `calc(${-active} * var(--title-step))`,
   } as CSSProperties;
 
-  return <div className="hub" ref={rootRef}>
+  return <div className={`hub${plain ? ' is-plain' : ''}`} ref={rootRef}>
     <Backdrop src={background} variant="hub" />
     {onBack && <BackButton onClick={onBack} />}
     <header className="hub-head">
@@ -91,16 +109,16 @@ export function Hub({ title, items, initial = 0, brand, actions, background, foo
         {actions}
       </div>
       <h1 className="hub-title" style={titleStyle}>
-        <span ref={wordRef}>{title}</span>
+        <span ref={wordRef}>{plain ? item.label : title}</span>
         <i className="hub-title-probe" ref={probeRef} aria-hidden="true" />
       </h1>
       {subheader && <div className="hub-sub">{subheader}</div>}
     </header>
-    <PivotStrip items={items} active={active} direction={direction} seq={seq}
-      onSelect={index => index !== active && goTo(index, 'next')} />
+    {!plain && <PivotStrip items={items} active={active} direction={direction} seq={seq}
+      onSelect={index => index !== active && goTo(index, 'next')} />}
     <div className="pivot-viewport">
       <section key={`${item.id}-${seq}`} className={`pivot-pane enter-${direction}`}
-        role="tabpanel" id={`pane-${item.id}`} aria-labelledby={`tab-${item.id}`}>
+        {...plain ? { role: 'region', 'aria-label': item.label, tabIndex: -1 } : { role: 'tabpanel', id: `pane-${item.id}`, 'aria-labelledby': `tab-${item.id}` }}>
         {item.render()}
       </section>
     </div>

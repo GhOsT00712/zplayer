@@ -5,7 +5,7 @@ const KEY = 'zplayer-prefs';
 
 /**
  * Animations: "on" plays them even when Windows' "Animation effects" is off (that setting reaches
- * the app as reduce-motion), "off" stops them, "system" follows Windows.
+ * the app as reduce-motion), "off" stops them, "system" (the default) follows Windows.
  */
 export type MotionPref = 'on' | 'off' | 'system';
 export interface Prefs { theme: ThemeMode; accent: Accent; motion: MotionPref }
@@ -16,10 +16,10 @@ export function loadPrefs(): Prefs {
     return {
       theme: saved.theme === 'light' ? 'light' : 'dark',
       accent: accents.some(([name]) => name === saved.accent) ? saved.accent as Accent : 'magenta',
-      motion: saved.motion === 'off' || saved.motion === 'system' ? saved.motion : 'on',
+      motion: saved.motion === 'on' || saved.motion === 'off' ? saved.motion : 'system',
     };
   } catch {
-    return { theme: 'dark', accent: 'magenta', motion: 'on' };
+    return { theme: 'dark', accent: 'magenta', motion: 'system' };
   }
 }
 

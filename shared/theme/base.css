@@ -15,6 +15,7 @@ img { -webkit-user-drag: none; user-select: none; }
 ::selection { background: var(--accent); color: var(--on-accent); }
 :focus { outline: none; }
 :focus-visible { outline: 2px solid var(--accent-text); outline-offset: 3px; }
+[tabindex="-1"]:not(button):focus-visible { outline: none; } /* whole pages and layers take focus without a ring */
 * { scrollbar-width: thin; scrollbar-color: var(--scrollbar) transparent; }
 
 /* text styles */
@@ -29,7 +30,8 @@ img { -webkit-user-drag: none; user-select: none; }
 .t-row { display: block; font: var(--w-light) var(--fs-row)/1.2 var(--font); }
 .t-row-lg { display: block; font: var(--w-light) var(--fs-row-lg)/1.15 var(--font); letter-spacing: -.01em; }
 .t-accent { color: var(--accent-text); }
-.truncate { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+/* overflow clips the bottoms of g, p and y: leave room for them without moving what follows */
+.truncate { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; padding-bottom: .15em; margin-bottom: -.15em; }
 
 /* staggered entrance, as on the Zune HD: each row fades in while sliding from left to right, one after
    another down the list. Set --i on each child (capped at 12 by the caller). Transform and opacity only,

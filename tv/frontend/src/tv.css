@@ -1,7 +1,7 @@
 html:root {
   --gutter: 32px;
   --fs-body: 20px;
-  --fs-meta: 15px;
+  --fs-meta: 18px; /* the smallest text on the TV */
   --fs-row: 26px;
   --fs-hub: 118px;
   --fs-pivot: 38px;
@@ -20,7 +20,7 @@ body .mosaic-copy .seek { flex: none; width: 100%; min-width: 240px; margin-bott
 body .mosaic.is-idle .seek::-webkit-slider-thumb { opacity: 0; }
 body .mosaic.is-idle .seek:focus { box-shadow: none; background: transparent; }
 body .mosaic-card { max-width: 1000px; }
-.shell { --side: 64px; --header-inset: 20px; padding: 0 var(--side); }
+.shell { --side: 64px; --header-inset: 36px; /* the 5% safe area of a 720-line screen */ padding: 0 var(--side); }
 /* Extend the bar to the screen edges while keeping the controls inside the safe area. */
 .shell .mini { margin-inline: calc(-1 * var(--side)); padding-inline: calc(var(--side) + var(--gutter)); }
 .now { padding: 36px 64px; }
@@ -31,6 +31,9 @@ body .mosaic-card { max-width: 1000px; }
 .home-back { width: 24px; height: 24px; }
 .home-back:disabled { opacity: .6; }
 .shell-main .back-corner, .hub-bar:has(.hub-lead:empty:only-child) { display: none; }
+.mosaic .back-corner { left: 64px; top: 36px; }
+.mosaic .mosaic-hint { left: 128px; top: 48px; }
+.hub .hub-title { transform: none; } /* sliding, it would be cut off at the page margin, not the screen edge */
 .mosaic .mosaic-hint { color: var(--text); text-shadow: 0 1px 5px #000; }
 .home-top .home-nav { gap: 22px; max-width: 100%; overflow: visible; }
 .home-nav .home-nav-item { font-size: 27px; font-weight: 300; color: var(--text-2); }
@@ -42,7 +45,17 @@ body .mosaic-card { max-width: 1000px; }
 
 .now-art { width: 214px; }
 .page-head { margin-block: 12px; }
-.text-link { margin-right: 28px; }
+.text-link { margin-right: 28px; font-size: 24px; }
+.mosaic-artist { font-size: 20px; }
+.mosaic-album { font-size: 18px; }
+.section .ts-dot { width: 40px; height: 40px; }
+.section .ts-accents { gap: 16px; }
+.qp-tile-caption { font-size: 18px; }
+/* Small tiles are too narrow for a name, so the focused tile's full name shows under its group. */
+.qp-tile:not(.is-big) .qp-tile-caption { display: none; }
+.home .qp-tile:focus .qp-tile-caption { opacity: 0; }
+.home .qp-section { position: relative; }
+.home .qp-name { display: -webkit-box; position: absolute; top: 100%; left: 0; right: 0; margin: 12px 0 0; font: 300 24px/1.3 var(--font); }
 .hub-head { padding-top: 0; }
 .pair {
   display: flex; align-items: center; justify-content: space-between;
@@ -57,7 +70,7 @@ body .mosaic-card { max-width: 1000px; }
 .pair button { background: var(--accent); color: var(--on-accent); padding: 10px 28px; margin-top: 16px; }
 .pair figure { text-align: center; margin: 0; }
 .pair figcaption { font-size: 20px; padding-top: 12px; }
-.notice[role="alert"] { position: fixed; bottom: 70px; left: 90px; padding: 14px 24px; background: var(--surface-2); border-left: 6px solid var(--accent); z-index: 50; }
+.notice[role="alert"] { position: fixed; bottom: 116px; left: 90px; padding: 14px 24px; background: var(--surface-2); border-left: 6px solid var(--accent); z-index: 50; }
 body button, body input {
   scroll-margin: 12px;
   transition: scale .12s ease-out, color .12s ease-out;
@@ -68,21 +81,21 @@ body button:focus, body input:focus {
   outline: none;
   scale: 1.025;
   color: var(--text);
-  box-shadow: 0 0 0 1px color-mix(in srgb, var(--text) 38%, transparent),
-              0 0 16px 3px color-mix(in srgb, var(--accent) 21%, transparent);
+  box-shadow: 0 0 0 3px var(--text); /* readable from the sofa on any cover or accent */
 }
 body .home-nav-item:focus, body .pivot-header:focus {
   box-shadow: none;
   scale: 1;
   color: var(--text);
-  text-shadow: 0 0 1px currentColor, 0 0 9px color-mix(in srgb, currentColor 23%, transparent);
+  background: linear-gradient(var(--accent-text), var(--accent-text)) left bottom / 100% 4px no-repeat; /* the current word is white too, so colour alone can't show focus */
 }
 body .home-nav:focus-within .home-nav-item:not(:focus) { color: var(--text-2); }
 body .row:focus, body .seek:focus {
   scale: 1;
-  box-shadow: inset 3px 0 var(--accent), inset 0 0 28px color-mix(in srgb, var(--accent) 15%, transparent);
-  background: color-mix(in srgb, var(--text) 7%, transparent);
+  box-shadow: 0 0 0 3px var(--text);
+  background: color-mix(in srgb, var(--text) 12%, transparent);
 }
+body .text-link:focus, body .action:focus { box-shadow: 0 0 0 5px var(--bg), 0 0 0 8px var(--text); }
 body .back-corner:focus, body .row-heart:focus { position: absolute; }
 body .row-heart:focus { border-radius: 50%; }
 body .pair button:focus { color: var(--on-accent); }

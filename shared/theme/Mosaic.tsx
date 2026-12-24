@@ -1,7 +1,8 @@
 import { memo, useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import { BackButton, RoundButton } from './Controls';
 import { HeartIcon, NextIcon, PauseIcon, PlayIcon, PreviousIcon } from './Icons';
-import type { PlayerControls, TrackInfo } from './Player';
+import { useLayer } from './layer';
+import { formatTime, type PlayerControls, type TrackInfo } from './Player';
 import './mosaic.css';
 
 /**
@@ -167,7 +168,7 @@ const MosaicWall = memo(function MosaicWall({ source, art, w, h, cell }: {
   </div>;
 });
 
-export function Mosaic({ track, covers: source, controls, onClose, fullscreen = documentFullscreen, idleMs = 3000, viewport, expandedControls, exitHint = 'full screen · esc to exit' }: {
+export function Mosaic({ track, covers: source, controls, onClose, fullscreen = documentFullscreen, idleMs = 3000, viewport, expandedControls, modal = true, exitHint = 'full screen · esc to exit' }: {
   track: TrackInfo;
   /** Cover art to build the wall from (your liked songs' and playlists' albums). */
   covers: string[];
@@ -177,9 +178,13 @@ export function Mosaic({ track, covers: source, controls, onClose, fullscreen = 
   idleMs?: number;
   viewport?: { w: number; h: number };
   expandedControls?: boolean;
+  /** False when another layer (the phone's lock screen) holds the wall and takes the focus itself. */
+  modal?: boolean;
   exitHint?: string;
 }) {
   const [idle, setIdle] = useState(false);
+  const ref = useRef<HTMLDivElement>(null);
+  useLayer(ref, modal);
   const windowSize = useViewport();
   const { w, h } = viewport ?? windowSize;
   const cell = Math.round(Math.max(44, Math.min(96, w / 22)));
@@ -194,8 +199,9 @@ export function Mosaic({ track, covers: source, controls, onClose, fullscreen = 
   useEffect(() => {
     wake();
     window.addEventListener('pointermove', wake);
+    window.addEventListener('pointerdown', wake); // a tap on a touch screen doesn't move
     window.addEventListener('keydown', wake);
-    return () => { window.removeEventListener('pointermove', wake); window.removeEventListener('keydown', wake); window.clearTimeout(idleTimer.current); };
+    return () => { window.removeEventListener('pointermove', wake); window.removeEventListener('pointerdown', wake); window.removeEventListener('keydown', wake); window.clearTimeout(idleTimer.current); };
   }, [wake]);
 
   // Real full screen where the platform allows it; leaving it from outside closes the mode.
@@ -210,7 +216,8 @@ export function Mosaic({ track, covers: source, controls, onClose, fullscreen = 
 
   const progress = track.durationMs ? controls.positionMs / track.durationMs : 0;
 
-  return <div className={`mosaic${idle ? ' is-idle' : ''}`} role="dialog" aria-label="Full screen" style={{ '--cell': `${cell}px` } as CSSProperties}>
+  return <div ref={ref} tabIndex={-1} className={`mosaic${idle ? ' is-idle' : ''}`} role={modal ? 'dialog' : undefined}
+    aria-modal={modal || undefined} aria-label={modal ? 'Full screen' : undefined} style={{ '--cell': `${cell}px` } as CSSProperties}>
     <MosaicWall source={source} art={track.art} w={w} h={h} cell={cell} />
     <div className="mosaic-tint" />
     <div className="mosaic-shade" />
@@ -225,7 +232,7 @@ export function Mosaic({ track, covers: source, controls, onClose, fullscreen = 
         <span className="mosaic-album truncate">{track.album}</span>
         <span className="mosaic-title">{track.title}</span>
         {expandedControls && controls.onSeek
-          ? <input className="seek" type="range" aria-label="Seek" min={0} max={track.durationMs || 1}
+          ? <input className="seek" type="range" aria-label="Seek" aria-valuetext={`${formatTime(controls.positionMs)} of ${formatTime(track.durationMs)}`} min={0} max={track.durationMs || 1}
               step={1000} value={controls.positionMs} style={{ '--p': progress } as CSSProperties}
               onChange={event => controls.onSeek?.(+event.target.value)} />
           : <span className="mosaic-progress" style={{ '--p': progress } as CSSProperties} />}
@@ -235,7 +242,7 @@ export function Mosaic({ track, covers: source, controls, onClose, fullscreen = 
             {controls.playing ? <PauseIcon /> : <PlayIcon />}
           </RoundButton>
           <RoundButton label="next" onClick={controls.onNext} size="sm"><NextIcon /></RoundButton>
-          {expandedControls && controls.onLike && <RoundButton label={controls.liked ? 'unlike' : 'like'}
+          {expandedControls && controls.onLike && <RoundButton label="like" title={controls.liked ? 'unlike' : 'like'}
             onClick={controls.onLike} size="sm" active={controls.liked}><HeartIcon filled={controls.liked} /></RoundButton>}
         </div>
       </div>

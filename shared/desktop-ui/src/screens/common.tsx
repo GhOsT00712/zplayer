@@ -4,7 +4,7 @@ import { useLiked, type InfiniteList, type Value } from '@zplayer/library/react'
 import { DataView, List, LoadingRow, Row, formatTime, type DataState } from '@zplayer/theme';
 import type { PlaybackEngine } from '@zplayer/library';
 import type { usePrefs } from '../usePrefs';
-import { artOf, artistNames, statusOf } from '../format';
+import { artOf, artistNames, statusOf, waitOf } from '../format';
 import type { Action, RouteName } from '../routes';
 
 /** Everything a screen needs. Built once per render in App. */
@@ -13,6 +13,10 @@ export interface Ctx {
   prefs: ReturnType<typeof usePrefs>;
   open: (route: RouteName) => void;
   back: () => void;
+  /** The music hub switched pivots: keeps the top menu on the section that is showing. */
+  onPivot?: (pivot: number) => void;
+  /** The top menu lists every music pivot, history included, so the music pages don't repeat them. */
+  menuHasPivots?: boolean;
   /** False while another layer (now playing) covers the page. */
   inputEnabled: boolean;
   action: Action;
@@ -42,7 +46,7 @@ export function Infinite<T>({ list, empty, label, children }: {
   label: string;
   children: (items: T[]) => ReactNode;
 }) {
-  return <DataView state={stateOf(list)} empty={empty} onRetry={list.retry}>
+  return <DataView state={stateOf(list)} empty={empty} retryAfter={waitOf(list.error)} onRetry={list.retry}>
     <List label={label}>
       {children(list.items)}
       {list.error ? <LoadingRow failed onRetry={list.retry} sentinelRef={list.sentinelRef} />

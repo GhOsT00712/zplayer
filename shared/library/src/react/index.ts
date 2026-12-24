@@ -8,4 +8,4 @@ export { useSearch, SEARCH_DEBOUNCE_MS } from './useSearch';
 export { useLiked } from './useLiked';
 export { useLibraryValue, usePlaylists, useAlbum, useArtist, type Value } from './useLibraryValue';
 export { usePlayback } from './usePlayback';
-export { useClipboardClientId, readClipboardClientId, copyText } from './useClipboardClientId';
+export { useClipboardClientId, readClipboardClientId, copyText, type ClipboardReader } from './useClipboardClientId';

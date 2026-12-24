@@ -2,8 +2,9 @@ import { getCurrentWindow } from '@tauri-apps/api/window';
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { messageOf, type PlaybackEngine } from '@zplayer/library';
 import { useAccount, useLiked, useLibrarySync, usePlayback, usePlaylists, useSongs } from '@zplayer/library/react';
-import { MiniPlayer, Mosaic, NowPlaying, PageBackground, Route, Shell, TopMenu, WindowControls, type FullscreenAdapter, type PlayerControls } from '@zplayer/theme';
+import { MiniPlayer, Mosaic, NowPlaying, PageBackground, Route, Shell, TitleBar, TopMenu, WindowControls, type FullscreenAdapter, type PlayerControls } from '@zplayer/theme';
 import type { Environment } from '../platform/environment';
+import { isMac } from '../platform/os';
 import { usePrefs } from '@zplayer/desktop-ui/usePrefs';
 import type { SdkEngine } from '../playback/sdkEngine';
 import { artOf, trackInfo } from '@zplayer/desktop-ui/format';
@@ -77,7 +78,7 @@ export function App({ engine, environment }: { engine: SdkEngine & PlaybackEngin
     }, 250);
   }, [engine]);
 
-  // The window has no Windows title bar; these drive our own minimize / maximize / close buttons.
+  // On Windows the window has no title bar; these drive our own minimize / maximize / close buttons.
   const [maximized, setMaximized] = useState(false);
   useEffect(() => {
     const check = () => void getCurrentWindow().isMaximized().then(setMaximized).catch(() => {});
@@ -123,7 +124,7 @@ export function App({ engine, environment }: { engine: SdkEngine & PlaybackEngin
   const back = useCallback(() => setStack(s => s.length > 1 ? s.slice(0, -1) : s), []);
   const closeFull = useCallback(() => setFullOpen(false), []);
 
-  // Keys: Esc / Backspace / Alt+← / mouse back go back (closing full screen, then now playing first).
+  // Keys: Esc / Backspace / Alt+← / ⌘[ / mouse back go back (closing full screen, then now playing first).
   // F toggles full screen while something is playing; Space plays/pauses on the playing screens.
   useEffect(() => {
     const goBack = () => {
@@ -135,7 +136,7 @@ export function App({ engine, environment }: { engine: SdkEngine & PlaybackEngin
       const typing = event.target instanceof HTMLInputElement && !['range', 'checkbox'].includes(event.target.type);
       if (typing && event.key !== 'Escape') return;
       const key = event.key.toLowerCase();
-      if (key === 'escape' || key === 'backspace' || (event.altKey && key === 'arrowleft')) {
+      if (key === 'escape' || key === 'backspace' || (event.altKey && key === 'arrowleft') || (isMac && event.metaKey && key === '[')) {
         event.preventDefault();
         if (!event.repeat) goBack();
         return;
@@ -161,10 +162,10 @@ export function App({ engine, environment }: { engine: SdkEngine & PlaybackEngin
     return () => { window.removeEventListener('keydown', onKey); window.removeEventListener('mouseup', onMouse); };
   }, [fullOpen, nowOpen, track, action, engine, back]);
 
-  const windowControls = !fullOpen && <WindowControls maximized={maximized}
+  const windowControls = !fullOpen && (isMac ? <TitleBar /> : <WindowControls maximized={maximized}
     onMinimize={() => void getCurrentWindow().minimize()}
     onToggleMaximize={() => void getCurrentWindow().toggleMaximize()}
-    onClose={() => void getCurrentWindow().close()} />;
+    onClose={() => void getCurrentWindow().close()} />);
 
   if (account.status.kind === 'loading') return <><Shell><Route visible><StartingPage /></Route></Shell>{windowControls}</>;
 

@@ -98,6 +98,36 @@ run. The installer isn't code-signed, so Windows SmartScreen may warn when you o
 To change the version number, edit `version` in `app/src-tauri/tauri.conf.json` and `package.json`.
 To change the app icon, edit `app-icon.svg` and run `npm run tauri icon app-icon.svg`.
 
+## Mac
+
+The Mac app is this same app: the same screens, sign-in and playback, built for macOS 13 or newer on
+Apple silicon and Intel. What differs:
+
+| | Windows | Mac |
+| --- | --- | --- |
+| Window buttons | drawn by the app, top right | the Mac's own, top left |
+| Font | Segoe UI | Selawik, Microsoft's open stand-in for it |
+| Sign-in is saved in | Credential Manager | Keychain |
+| In-app playback | Widevine in WebView2 | FairPlay in Safari's engine |
+
+Spotify setup is the same, with the same redirect URI and Client ID.
+
+**Install.** Open the `.dmg` and drag ZPLAYER to Applications. The app isn't notarized by Apple, so
+the first time macOS refuses to open it: go to **System Settings → Privacy & Security**, scroll down
+and choose **Open Anyway**. After an update macOS may ask for your password to let ZPLAYER read its
+saved sign-in; choose **Always Allow**.
+
+**Build.** You need a Mac with the Xcode command line tools (`xcode-select --install`), Node.js and Rust:
+
+```sh
+npm ci
+rustup target add aarch64-apple-darwin x86_64-apple-darwin
+npm run build:mac
+```
+
+The disk image lands in `windows/app/src-tauri/target/universal-apple-darwin/release/bundle/dmg/`.
+Every pull request that touches this app also builds one, attached to its **mac** run on GitHub.
+
 ## Other commands
 
 Run these from `windows/`.

@@ -3,7 +3,7 @@ import './base.css';
 
 export { Hub, PivotStrip, useSwipe, type PivotItem } from './Hub';
 export { Mosaic, type FullscreenAdapter } from './Mosaic';
-export { Backdrop, MiniPlayer, NowPlaying, formatTime, type PlayerControls, type RepeatMode, type TrackInfo, type UpNextItem } from './Player';
+export { Backdrop, Drift, MiniPlayer, NowPlaying, formatTime, type PlayerControls, type RepeatMode, type TrackInfo, type UpNextItem } from './Player';
 export { ActionButton, BackButton, ConfirmButton, RoundButton, TitleBar, WindowControls } from './Controls';
 export { EmptyState, List, LoadingRow, Notice, Row, Tile, TileGrid } from './Lists';
 export { DetailPage, PageBackground, Route, Shell, usePageBackground } from './Page';

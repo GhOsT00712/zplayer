@@ -35,7 +35,7 @@ When it looks right, check it in the real app with `npm run tauri dev` (restart 
 | Make the hub titles on the TV and phone bigger or smaller | `tokens.css`: `--fs-hub`. Short windows use their own value in the `@media (max-height: 720px)` block below it. |
 | Change pivot header size | `tokens.css`: `--fs-pivot`. |
 | Change list row text size | `tokens.css`: `--fs-row`, `--fs-row-lg`. |
-| Change the playing window's song-title headline or the artist line under it | `tokens.css`: `--fs-now-headline` (song title), `--fs-now-title` (artist). |
+| Change the artist or the song title at the top of the playing window | `tokens.css`: `--fs-poster-artist`, `--fs-poster-title`. How a long artist name drifts: `Drift` in `Player.tsx`. |
 | Change spacing | `tokens.css`: `--s1` to `--s6` (8 px grid) and `--gutter` (page side margin). |
 | Change animation speed or feel | `tokens.css`: `--t-fast`, `--t-pivot`, `--t-title`, `--stagger`, `--ease`, and `--title-step` (how far the big title slides per pivot). Entrances (rows, tiles, menus fading in from left to right, one after another) use `--t-enter`, `--ease-enter` and `--stagger`; the movement itself is `@keyframes row-in` in `base.css`. |
 | Change the home screen | `screens.css` → `.home…` (menu, accent strip, back button) and `.qp-…` (section headings, tile size `--qp-cell`, gaps, hint box, placeholders); narrow-window layout in the `@media (max-width: 700px)` block. Which sections and tiles appear: `HomePage` in `src/app/pages.tsx`. The ZPLAYER wordmark (startup and sign-in screens) is `Wordmark` in `Screens.tsx`, styled by `.wordmark` in `screens.css`. |

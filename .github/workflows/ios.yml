@@ -1,11 +1,22 @@
-# Builds the iPhone app on a Mac when a pull request changes it or the code it shares with Android. Publishes nothing: the unsigned IPA is attached to
-# the run, and has to be signed with your own Apple ID to install it (see ios/README.md).
+# Builds the unsigned iPhone app on a Mac: for pull requests that change it or the code it shares with
+# Android, and for release.yml, which adds the IPA to the release. It has to be signed with your own
+# Apple ID to install it (see ios/README.md).
 name: ios
 
 on:
   pull_request:
     paths: ['ios/**', 'android/frontend/**', 'shared/**', 'package-lock.json', '.github/workflows/ios.yml']
   workflow_dispatch:
+  workflow_call:
+    inputs:
+      sha:
+        description: 'Commit to build'
+        type: string
+        required: true
+      version:
+        description: 'Version to write into the app, for example 0.4.0'
+        type: string
+        required: true
 
 permissions:
   contents: read
@@ -28,6 +39,7 @@ jobs:
     timeout-minutes: 75
     steps:
       - uses: actions/checkout@v4
+        with: { ref: '${{ inputs.sha || github.sha }}' }
       - uses: actions/setup-node@v4
         with: { node-version: 22, cache: npm }
       - uses: dtolnay/rust-toolchain@stable
@@ -35,18 +47,35 @@ jobs:
       - uses: Swatinem/rust-cache@v2
         with: { workspaces: 'ios/app/src-tauri -> target' }
       - run: xcodebuild -version && bash ios/ci-tools.sh
+      - name: Write the version into the app
+        env:
+          NEW: ${{ inputs.version }}
+        run: |
+          f=ios/app/src-tauri/tauri.conf.json
+          export OLD=$(jq -r .version "$f")
+          export NEW="${NEW:-$OLD}"
+          jq --arg v "$NEW" '.version = $v' "$f" > "$RUNNER_TEMP/conf.json"
+          cp "$RUNNER_TEMP/conf.json" "$f"
+          # the lock screen card takes its version from here
+          perl -pi -e 's/\Q$ENV{OLD}\E/$ENV{NEW}/ if /VERSION|CFBundle/' "$APPLE/project.yml"
+          echo "APP_VERSION=$NEW" >> "$GITHUB_ENV"
       - run: npm ci
       - run: npm run build:ios
       - name: Check what was built
         run: |
           mkdir dist
-          find "$APPLE/build" -name '*.ipa' -exec cp {} dist/ZPLAYER_ios-unsigned.ipa \;
-          unzip -q dist/ZPLAYER_ios-unsigned.ipa -d /tmp/ipa
+          ipa="dist/ZPLAYER_${APP_VERSION}_ios-unsigned.ipa"
+          find "$APPLE/build" -name '*.ipa' -exec cp {} "$ipa" \;
+          unzip -q "$ipa" -d /tmp/ipa
           app=/tmp/ipa/Payload/ZPLAYER.app
           ls "$app" "$app/PlugIns"
           plutil -p "$app/Info.plist"
           test -d "$app/PlugIns/ZPlayerWidget.appex"
           test -f "$app/Frameworks/SpotifyiOS.framework/SpotifyiOS"
+          for plist in "$app/Info.plist" "$app/PlugIns/ZPlayerWidget.appex/Info.plist"; do
+            got=$(plutil -extract CFBundleShortVersionString raw -o - "$plist")
+            [ "$got" = "$APP_VERSION" ] || { echo "$plist has version $got, not $APP_VERSION"; exit 1; }
+          done
           for key in NSSupportsLiveActivities UIBackgroundModes NSCameraUsageDescription NSLocalNetworkUsageDescription LSApplicationQueriesSchemes CFBundleURLTypes; do
             plutil -extract "$key" xml1 -o - "$app/Info.plist" > /dev/null || { echo "missing $key"; exit 1; }
           done

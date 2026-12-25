@@ -1,5 +1,9 @@
-# Publishes a release for every push to main: builds the Windows installer, the Mac app and signed
-# phone and TV APKs, then creates the version tag and a PUBLIC GitHub release together once every build passes.
+# Publishes a release for every push to main: builds the Windows installer, the Mac app, the
+# unsigned iPhone app and signed phone and TV APKs, then creates the version tag and a PUBLIC GitHub
+# release together once every build passes.
+#
+# To write the release notes yourself, add .github/release-notes/v<version>.md. Without that file
+# GitHub lists the merged pull requests.
 #
 # The version is the next patch after the newest v* tag. For a bigger jump, raise the version in the
 # tauri.conf.json files and the next release uses it. The version is written into the apps during the
@@ -36,6 +40,7 @@ jobs:
     outputs:
       tag: ${{ steps.pick.outputs.tag }}
       sha: ${{ steps.pick.outputs.sha }}
+      version: ${{ steps.pick.outputs.version }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -65,6 +70,7 @@ jobs:
           [[ "$tag" =~ $semver ]] || { echo "Bad version tag: $tag"; exit 1; }
           echo "Releasing $tag"
           echo "tag=$tag" >> "$GITHUB_OUTPUT"
+          echo "version=${tag#v}" >> "$GITHUB_OUTPUT"
           echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
 
   windows:
@@ -197,12 +203,21 @@ jobs:
       - uses: actions/upload-artifact@v4
         with: { name: android, path: dist/*, if-no-files-found: error }
 
+  ios:
+    needs: version
+    uses: ./.github/workflows/ios.yml
+    with:
+      sha: ${{ needs.version.outputs.sha }}
+      version: ${{ needs.version.outputs.version }}
+
   release:
-    needs: [version, windows, macos, android]
+    needs: [version, windows, macos, android, ios]
     env:
       TAG: ${{ needs.version.outputs.tag }}
     runs-on: ubuntu-latest
     steps:
+      - uses: actions/checkout@v4 # for the release notes
+        with: { ref: '${{ needs.version.outputs.sha }}' }
       - uses: actions/download-artifact@v4
         with: { path: dist, merge-multiple: true }
       - name: Checksums
@@ -222,4 +237,6 @@ jobs:
           fi
           # A rebuilt old tag must not become the "latest" release.
           if [ -n "$REBUILD" ]; then opts=(--verify-tag --latest=false); else opts=(--target "$SHA" --latest); fi
-          gh release create "$TAG" "${opts[@]}" --title "ZPLAYER ${TAG#v}" --generate-notes dist/*
+          notes=".github/release-notes/$TAG.md"
+          if [ -f "$notes" ]; then opts+=(--notes-file "$notes"); else opts+=(--generate-notes); fi
+          gh release create "$TAG" "${opts[@]}" --title "ZPLAYER ${TAG#v}" dist/*

@@ -1,48 +1,138 @@
 # ZPLAYER
 
-ZPLAYER is a Spotify player with apps for Windows, Mac, Android phones, iPhone and Android TV built with Tauri v2 and React.
+[![Release build](https://github.com/GhOsT00712/zplayer/actions/workflows/release.yml/badge.svg?branch=main)](https://github.com/GhOsT00712/zplayer/actions/workflows/release.yml)
+[![Latest release](https://img.shields.io/github/v/release/GhOsT00712/zplayer)](https://github.com/GhOsT00712/zplayer/releases/latest)
 
-- [Windows setup and build](desktop/README.md)
-- [Mac setup and build](desktop/README.md#mac)
-- [Android setup and build](android/app/README.md), including [Spotify setup for the downloaded app](android/app/README.md#set-up-the-downloaded-app)
-- [iPhone setup and build](ios/README.md)
-- [Android TV setup and pairing](tv/README.md)
-- [Android browser preview](android/README.md)
+A Spotify player in the style of the Zune HD, for Windows, Mac, iPhone, Android phones and Android TV.
+Built with Tauri v2 and React.
 
-## Workspace
+- [Install](#install): download the app and connect Spotify
+- [Build from source](#build-from-source): make the apps yourself
+
+## Install
+
+You need **Spotify Premium**. Download the file for your device from the
+[latest release](https://github.com/GhOsT00712/zplayer/releases/latest):
+
+| Device | File | Needs |
+| --- | --- | --- |
+| [Windows](#windows) | `…_windows-x64-setup.exe` | Windows 10 or 11, x64 |
+| [Mac](#mac) | `…_macos-universal.dmg` | macOS 13 or newer, Apple silicon or Intel |
+| [iPhone](#iphone) | `…_ios-unsigned.ipa` | iOS 17 or newer, the Spotify app, your Apple ID to sign it |
+| [Android phone](#android-phone) | `…_android-arm64.apk` | Android 7 or newer, 64-bit ARM, the Spotify app |
+| [Android TV](#android-tv) | `…_android-tv-armv7.apk` | Android 7 or newer, and ZPLAYER on a phone to sign in |
+
+### Windows
+
+1. Run the installer. It isn't code-signed, so SmartScreen may warn you: choose **More info → Run anyway**.
+2. Open ZPLAYER and [connect Spotify](#connect-spotify).
+
+### Mac
+
+1. Open the `.dmg` and drag ZPLAYER to **Applications**.
+2. Open ZPLAYER. It isn't notarized by Apple, so macOS stops it the first time.
+3. Go to **System Settings → Privacy & Security**, scroll down and choose **Open Anyway**.
+4. [Connect Spotify](#connect-spotify).
+
+### iPhone
+
+ZPLAYER isn't in the App Store, and an iPhone won't open the IPA as it is.
+
+1. Install the Spotify app on the iPhone and sign in.
+2. Sign and install the IPA with your own Apple ID, using a tool such as [AltStore](https://altstore.io/)
+   or [Sideloadly](https://sideloadly.io/). If you have a Mac, you can
+   [install it with Xcode](ios/README.md#install-it-from-a-mac) instead.
+3. If the iPhone asks, trust yourself under **Settings → General → VPN & Device Management** and turn on
+   **Settings → Privacy & Security → Developer Mode**.
+4. [Connect Spotify](#connect-spotify).
+
+With a free Apple ID the app expires after 7 days. Sign it again to renew it.
+[What works differently on iPhone](ios/README.md#what-works-differently-from-android).
+
+### Android phone
+
+1. Install the Spotify app on the phone and sign in.
+2. Open the APK on the phone, and allow installs from that source if Android asks.
+3. [Connect Spotify](#connect-spotify).
+
+### Android TV
+
+1. Install the APK on the TV. To play through the TV's speakers, install Spotify on the TV too.
+2. Put the TV and a phone with ZPLAYER on the same network, and sign in on the phone.
+3. On the TV choose **show code**. On the phone choose **settings → connect TV** and scan it.
+
+More in the [TV guide](tv/README.md#pair-using-the-zplayer-android-app).
+
+### Connect Spotify
+
+ZPLAYER uses a Spotify developer app of your own, which is free to make. The sign-in screen walks you
+through it, with a copy button for each value:
+
+1. Open the [Spotify Developer Dashboard](https://developer.spotify.com/dashboard) and create an app.
+2. Add the settings for each device you use. One app covers them all:
+
+   | Device | Redirect URI | Tick | Also add |
+   | --- | --- | --- | --- |
+   | Windows, Mac | `http://127.0.0.1:17654/callback` | Web API, Web Playback SDK | |
+   | iPhone | `io.zplayer.ios://callback` | Web API, iOS | The bundle ID shown on the sign-in screen |
+   | Android phone | `io.zplayer.android://callback` | Web API, Android | Package `io.zplayer.android` and the SHA-1 shown on the sign-in screen |
+   | Android TV | Signs in through your phone | | |
+
+3. Copy the app's **Client ID** (not the client secret) into ZPLAYER and approve access.
+
+To let someone else use your Client ID, add their Spotify account under **User Management**. Spotify
+allows 5 people per app. If sign-in fails, see the fixes for
+[Windows and Mac](desktop/README.md#set-up-spotify-once) or [Android](android/app/README.md#set-up-the-downloaded-app).
+
+## Build from source
+
+Every app needs [Node.js](https://nodejs.org/) 22.12 or newer and [Rust](https://rustup.rs/) stable.
+Get the code and install the JavaScript packages once, from the repository root:
+
+```sh
+git clone https://github.com/GhOsT00712/zplayer
+cd zplayer
+npm ci
+```
+
+Then install what your platform needs and run its command from the repository root:
+
+| App | Also install | Command | Result |
+| --- | --- | --- | --- |
+| [Windows](desktop/README.md#build-the-installer) | Visual Studio Build Tools with **Desktop development with C++** | `npm run build:windows` | Installer |
+| [Mac](desktop/README.md#mac) | On a Mac: Xcode command line tools and both Mac Rust targets | `npm run build:mac` | Universal `.dmg` |
+| [iPhone](ios/README.md#install-it-from-a-mac) | On a Mac: Xcode, XcodeGen, libimobiledevice, CocoaPods and the `aarch64-apple-ios` Rust target | `npm run build:ios` | Unsigned `.ipa` |
+| [Android phone](android/app/README.md#build-and-install) | JDK 17 or newer, Android SDK 37, NDK 29, the `aarch64-linux-android` Rust target and Spotify's App Remote library | `npm run build:android` | Debug APK |
+| [Android TV](tv/README.md#build-and-test) | JDK 17 or newer, Android SDK 37, NDK 29 and the `armv7-linux-androideabi` Rust target | `npm run build:tv` | Debug APK |
+
+Each link has the full setup, including exact versions and
+[signing an APK for release](android/app/README.md#signed-release-apk).
+
+### Work on the code
+
+| Command | What it does |
+| --- | --- |
+| `npm run typecheck` | Checks the TypeScript in every app |
+| `npm run tauri --workspace zplayer -- dev` | Runs the Windows or Mac app |
+| `npm run preview:android` | Opens the [phone screens in a browser](android/README.md) |
+| `npm run preview:tv` | Opens the TV screens in a browser with sample data |
 
 | Directory | Contents |
 | --- | --- |
-| `android/` | Tauri Android app, Kotlin Spotify bridge, and portrait frontend |
-| `ios/` | Tauri iPhone app and Swift Spotify bridge, using the frontend in `android/frontend/` |
-| `tv/` | Android TV app with remote navigation, QR pairing and Spotify Connect |
-| `shared/desktop-ui/` | Shared Windows and TV screens |
-| `desktop/` | Tauri Windows and Mac app in `app/src-tauri/` and desktop frontend in `src/` |
-| `shared/theme/` | React components and CSS imported by all three frontends as `@zplayer/theme` |
-| `shared/library/` | `@zplayer/library`: your library (liked songs and playlist songs), sync, likes, history, search and playback contract, plus React hooks |
-| `shared/spotify-auth/` | Rust crate for Spotify sign-in, token refresh, the API proxy and scopes |
+| `desktop/` | Windows and Mac app |
+| `android/` | Android phone app, and the phone screens the iPhone shares |
+| `ios/` | iPhone app and its Swift Spotify bridge |
+| `tv/` | Android TV app with remote navigation and QR pairing |
+| `shared/desktop-ui/` | Screens shared by the desktop and TV apps |
+| `shared/theme/` | `@zplayer/theme`: components and CSS for every app |
+| `shared/library/` | `@zplayer/library`: library sync, likes, history, search and the playback contract |
+| `shared/spotify-auth/` | Rust crate for Spotify sign-in, token refresh and the API proxy |
 
-Run `npm ci` at the repository root to install all JavaScript workspaces from
-one lockfile. Run `npm run typecheck` to check all frontends. After installing
-the platform prerequisites, run `npm run build:android` or `npm run build:tv` for a debug APK or
-`npm run build:windows` for a Windows installer. On a Mac, `npm run build:mac` makes the Mac app.
+Keep signing keys, credentials and build output out of Git; `.gitignore` covers the usual ones.
 
-## What goes in Git
+### Releases
 
-| Keep | Purpose |
-| --- | --- |
-| React, TypeScript, CSS, Rust and Kotlin source | App behavior and UI |
-| npm and Cargo manifests and lockfiles, Tauri config and capabilities | Dependency versions, bundling and permissions |
-| Android Gradle files, wrapper scripts and wrapper JAR, manifest and resources | Build the customized Android project in `android/app/src-tauri/gen/android/` |
-| App icons, Android's Selawik font and its license | Assets used by the apps |
-| Shared theme, OAuth helpers, and Android preview data | Build all three apps without the separate design mock |
-
-The ignore rules exclude dependency folders, generated bindings and build output, SDK downloads, local machine settings, credentials, signing keys, workspace notes, the original proof of concept, and design screenshots.
-
-Each person supplies the Client ID of their own Spotify developer app at sign-in; the sign-in screens
-walk through getting one, and one Client ID covers Windows, the Mac and the phone. Spotify allows 5 people
-per Client ID in Development Mode. Android also needs the [App Remote SDK from Spotify](https://github.com/spotify/android-sdk/releases/tag/v0.8.0-appremote_v2.1.0-auth) and a Spotify dashboard entry for the app's signing certificate.
-
-## Distributing builds
-
-Attach signed Android phone and TV APKs and a Windows installer and a Mac disk image to a [GitHub Release](https://docs.github.com/en/repositories/releasing-projects-on-github/about-releases) when they are ready to distribute. Keep signing keys and build outputs outside Git. The Android build commands above produce debug APKs. Every push to `main` builds all four release packages and checksums in GitHub Actions and publishes them as a new release.
+Every push to `main` builds all five apps and publishes them as a new public release, but only if every
+build passes. The version is the next patch number. For a bigger jump, raise `version` in the
+`tauri.conf.json` files. To write the release notes yourself, add `.github/release-notes/v<version>.md`;
+otherwise GitHub lists the merged pull requests. See [release.yml](.github/workflows/release.yml).

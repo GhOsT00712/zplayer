@@ -11,6 +11,7 @@ fn main() {
             "spotify_open_source",
             "open_spotify_dashboard",
             "loopback_bootstrap",
+            "clipboard_text",
         ]),
     ))
     .expect("Tauri build configuration failed");

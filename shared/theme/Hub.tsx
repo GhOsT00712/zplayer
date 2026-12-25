@@ -16,7 +16,7 @@ type Direction = 'next' | 'prev';
  * pivot headers, and one content pane. Switch pivots with header clicks, arrow keys,
  * Ctrl+Tab, horizontal wheel / trackpad swipe, or click-and-drag.
  */
-export function Hub({ title, items, initial = 0, brand, actions, background, footer, inputEnabled = true, onBack, subheader, onPivot, plain }: {
+export function Hub({ title, items, initial = 0, brand, actions, background, footer, inputEnabled = true, onBack, subheader, onPivot, onEdge, plain }: {
   title: string;
   items: PivotItem[];
   initial?: number;
@@ -35,7 +35,9 @@ export function Hub({ title, items, initial = 0, brand, actions, background, foo
   subheader?: ReactNode;
   /** Told which pivot is showing after every switch, so a menu elsewhere can follow. */
   onPivot?: (index: number) => void;
-  /** The app's own menu already lists the pivots: a small title names the current one and the headers go. */
+  /** Stepping past the first or last pivot calls this instead of looping, so a menu elsewhere can move on. */
+  onEdge?: (delta: 1 | -1) => void;
+  /** The app's own menu already lists the pivots: the big title names the current one and the headers go. */
   plain?: boolean;
 }) {
   const [active, setActive] = useState(initial);
@@ -58,14 +60,15 @@ export function Hub({ title, items, initial = 0, brand, actions, background, foo
     setDirection(dir);
     setSeq(s => s + 1);
   }, []);
+  const latest = useRef({ active, onEdge });
+  latest.current = { active, onEdge };
   const step = useCallback((delta: 1 | -1) => {
+    const next = latest.current.active + delta;
+    if (latest.current.onEdge && (next < 0 || next >= count)) return latest.current.onEdge(delta);
     noteFocus();
-    setActive(current => {
-      const next = (current + delta + count) % count;
-      setDirection(delta > 0 ? 'next' : 'prev');
-      setSeq(s => s + 1);
-      return next;
-    });
+    setActive((next + count) % count);
+    setDirection(delta > 0 ? 'next' : 'prev');
+    setSeq(s => s + 1);
   }, [count]);
 
   const pivotRef = useRef(onPivot);
@@ -151,8 +154,47 @@ function isEditable(target: EventTarget | null) {
     && (target.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName));
 }
 
+/* The swipe in progress. Kept outside the hook because a swipe's momentum outlives the page it left:
+   without this the next page would take the rest of it as a second swipe. */
+const swipe = { sum: 0, last: 0, quietUntil: 0, lockedUntil: 0 };
+
+/**
+ * Horizontal wheel / trackpad swipe anywhere in the app frame around `ref`: one step per gesture.
+ * A gesture ends after 250 ms of quiet, or when the movement picks up again (momentum only slows down).
+ */
+export function useSwipe(ref: React.RefObject<HTMLElement | null>, step: (delta: 1 | -1) => void, enabled = true) {
+  useEffect(() => {
+    const area = ref.current?.closest<HTMLElement>('.shell') ?? ref.current;
+    if (!area || !enabled) return;
+    const onWheel = (event: WheelEvent) => {
+      const dx = Math.abs(event.deltaX) > Math.abs(event.deltaY) ? event.deltaX : event.shiftKey ? event.deltaY : 0;
+      if (!dx) return;
+      const now = performance.now();
+      const picksUp = now > swipe.lockedUntil && Math.abs(dx) > swipe.last + 8;
+      swipe.last = Math.abs(dx);
+      // Rows that scroll sideways themselves come first, until they reach their end.
+      const row = event.target instanceof Element ? event.target.closest('.home-panorama, .home-nav, .qp-tiles') : null;
+      const room = !row ? 0 : dx > 0 ? row.scrollWidth - row.clientWidth - row.scrollLeft : row.scrollLeft;
+      if (room > 1) { swipe.sum = 0; swipe.quietUntil = now + 250; return; }
+      event.preventDefault();
+      if (now < swipe.quietUntil && !picksUp) { swipe.quietUntil = now + 250; return; }
+      // Leftovers of an earlier, too small movement don't count.
+      swipe.sum = Math.sign(swipe.sum) === Math.sign(dx) ? swipe.sum + dx : dx;
+      if (Math.abs(swipe.sum) > 60) {
+        step(swipe.sum > 0 ? 1 : -1);
+        swipe.sum = 0;
+        swipe.quietUntil = now + 250;
+        swipe.lockedUntil = now + 350;
+      } else swipe.quietUntil = 0;
+    };
+    area.addEventListener('wheel', onWheel, { passive: false });
+    return () => area.removeEventListener('wheel', onWheel);
+  }, [ref, step, enabled]);
+}
+
 /** Keyboard, wheel and drag input for a hub. Drag offset is written to CSS vars, not React state. */
 function usePivotInput(rootRef: React.RefObject<HTMLDivElement | null>, step: (delta: 1 | -1) => void, enabled: boolean) {
+  useSwipe(rootRef, step, enabled);
   useEffect(() => {
     const root = rootRef.current;
     if (!root || !enabled) return;
@@ -167,23 +209,6 @@ function usePivotInput(rootRef: React.RefObject<HTMLDivElement | null>, step: (d
       if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
       if (event.key === 'ArrowRight') { event.preventDefault(); step(1); }
       if (event.key === 'ArrowLeft') { event.preventDefault(); step(-1); }
-    };
-
-    // Horizontal wheel / trackpad: one switch per gesture. A gesture ends after 250 ms of quiet.
-    let wheelSum = 0;
-    let quietUntil = 0;
-    const onWheel = (event: WheelEvent) => {
-      const dx = Math.abs(event.deltaX) > Math.abs(event.deltaY) ? event.deltaX : event.shiftKey ? event.deltaY : 0;
-      if (!dx) return;
-      event.preventDefault();
-      const now = performance.now();
-      if (now < quietUntil) { quietUntil = now + 250; return; }
-      wheelSum += dx;
-      if (Math.abs(wheelSum) > 60) {
-        step(wheelSum > 0 ? 1 : -1);
-        wheelSum = 0;
-        quietUntil = now + 250;
-      }
     };
 
     // Click-and-drag / touch swipe.
@@ -242,7 +267,6 @@ function usePivotInput(rootRef: React.RefObject<HTMLDivElement | null>, step: (d
     };
 
     window.addEventListener('keydown', onKey);
-    root.addEventListener('wheel', onWheel, { passive: false });
     root.addEventListener('pointerdown', onDown);
     root.addEventListener('pointermove', onMove);
     root.addEventListener('pointerup', onUp);
@@ -250,7 +274,6 @@ function usePivotInput(rootRef: React.RefObject<HTMLDivElement | null>, step: (d
     root.addEventListener('click', onClick, true);
     return () => {
       window.removeEventListener('keydown', onKey);
-      root.removeEventListener('wheel', onWheel);
       root.removeEventListener('pointerdown', onDown);
       root.removeEventListener('pointermove', onMove);
       root.removeEventListener('pointerup', onUp);

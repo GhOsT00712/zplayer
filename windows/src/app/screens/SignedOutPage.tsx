@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type ClipboardEvent, type FormEvent } from
 import { WINDOWS_REDIRECT, explainSignInError, findClientId, isClientId, messageOf, setupGuide, waitingHint, type SetupInfo } from '@zplayer/library';
 import { copyText, useClipboardClientId } from '@zplayer/library/react';
 import { ActionButton, PlusIcon, Section, SetupNote, SetupSteps, TextPage, Wordmark } from '@zplayer/theme';
+import { readClipboard } from '../../platform/os';
 import type { Action } from '@zplayer/desktop-ui/routes';
 
 export function SignedOutPage({ settings, signIn, reason, cause, reconnect, busy, action, onDiagnostics, openDashboard }: {
@@ -49,7 +50,7 @@ export function SignedOutPage({ settings, signIn, reason, cause, reconnect, busy
     setClientId(id);
     setInvalid(false);
     setNote('Client ID filled in from the clipboard. Press connect to test it.');
-  });
+  }, readClipboard);
   const pasteNow = () => void paste().then(id => {
     if (!id) setNote("No Client ID on the clipboard yet. Copy it from your app's page in the dashboard.");
   });

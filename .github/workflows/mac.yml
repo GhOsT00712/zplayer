@@ -1,0 +1,37 @@
+# Builds the Mac app for pull requests, opens it and takes screenshots. The DMG and screenshots are
+# attached to the run; nothing is released (release.yml does that on main).
+name: mac
+
+on:
+  pull_request:
+    paths: ['windows/**', 'shared/**', 'package-lock.json', '.github/workflows/mac.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: mac-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  mac:
+    # Intel, because GitHub often has no free arm64 machine. The DMG covers both either way.
+    runs-on: macos-26-intel
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - uses: dtolnay/rust-toolchain@stable
+        with: { targets: 'aarch64-apple-darwin,x86_64-apple-darwin' }
+      - uses: Swatinem/rust-cache@v2
+        with: { workspaces: 'windows/app/src-tauri -> target', cache-on-failure: true }
+      - run: npm ci
+      - run: npm run build:mac
+      - uses: actions/upload-artifact@v4
+        with: { name: mac, path: 'windows/app/src-tauri/target/universal-apple-darwin/release/bundle/dmg/*.dmg', if-no-files-found: error }
+      - name: Open the app from the DMG
+        run: bash windows/scripts/mac-smoke.sh windows/app/src-tauri/target/universal-apple-darwin/release/bundle/dmg/*.dmg shots
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: mac-screenshots, path: shots/*, if-no-files-found: ignore }

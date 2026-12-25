@@ -3,6 +3,7 @@ import { ConfirmButton, DataView, List, Row, Section, TextPage, ThemeSwitch, typ
 import type { AppDevice } from '../../playback/sdkEngine';
 import type { Ctx as SharedCtx } from '@zplayer/desktop-ui/screens/common';
 import type { EngineSnapshot, SdkEngine } from '../../playback/sdkEngine';
+import { isMac } from '../../platform/os';
 type Ctx = SharedCtx & { engine: SdkEngine; snapshot: EngineSnapshot };
 
 /** Where music plays. Spotify Connect devices show up here while they are online. */
@@ -60,11 +61,12 @@ export function SettingsPage({ ctx, onSignOut }: { ctx: Ctx; onSignOut: () => Pr
     </Section>
     <Section title="animations">
       <div className="ts-modes" role="group" aria-label="Animations" data-no-swipe>
-        {([['on', 'on'], ['off', 'off'], ['system', 'follow windows']] as const).map(([value, label]) =>
+        {([['on', 'on'], ['off', 'off'], ['system', isMac ? 'follow macos' : 'follow windows']] as const).map(([value, label]) =>
           <button key={value} type="button" aria-pressed={ctx.prefs.motion === value} onClick={() => ctx.prefs.setMotion(value)}>{label}</button>)}
       </div>
       <p className="page-note">Pivots sliding, pages turning and the full-screen covers flipping.
-        "follow windows" turns them off when Windows' Animation effects setting is off.</p>
+        {isMac ? ' "follow macos" turns them off when the Mac\'s Reduce motion setting is on.'
+          : ' "follow windows" turns them off when Windows\' Animation effects setting is off.'}</p>
     </Section>
     <Section title="playback device">
       <PlaybackDevices ctx={ctx} />

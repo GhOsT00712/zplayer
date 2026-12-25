@@ -1,9 +1,10 @@
 import { useRef, useState, type ClipboardEvent } from 'react';
-import { ANDROID_REDIRECT, explainSignInError, findClientId, isClientId, setupGuide, waitingHint, type SetupInfo } from '@zplayer/library';
+import { ANDROID_REDIRECT, IOS_REDIRECT, explainSignInError, findClientId, isClientId, setupGuide, waitingHint, type SetupInfo } from '@zplayer/library';
 import { copyText, useClipboardClientId } from '@zplayer/library/react';
+import { isIos } from '../../platform/ios';
 import { ActionButton, PlusIcon, Section, SetupNote, SetupSteps, TextPage, Wordmark } from '@zplayer/theme';
 
-/** The real sign-in inside the Android app: the Client ID field, guided setup and Spotify's errors. */
+/** The real sign-in inside the phone apps: the Client ID field, guided setup and Spotify's errors. */
 export interface SignInForm {
   clientId: string;
   setClientId: (id: string) => void;
@@ -15,8 +16,10 @@ export interface SignInForm {
   redirectUri?: string;
   /** SHA-1 of this APK's signing certificate, when the phone could read it. */
   sha1?: string;
+  /** iPhone: the bundle ID this copy was installed under. */
+  bundleId?: string;
   openDashboard?: () => Promise<void>;
-  readClipboard?: () => string;
+  readClipboard?: () => string | Promise<string>;
 }
 
 /** Signed out. Without the Spotify app installed, it says so and offers its store page instead. */
@@ -46,7 +49,9 @@ export function SignedOutScreen({ spotifyInstalled, reconnect, onConnect, onGetS
   </TextPage>;
 }
 
-const infoOf = (form: SignInForm): SetupInfo => ({ platform: 'android', redirectUri: form.redirectUri || ANDROID_REDIRECT, sha1: form.sha1 });
+const infoOf = (form: SignInForm): SetupInfo => isIos
+  ? { platform: 'ios', redirectUri: form.redirectUri || IOS_REDIRECT, bundleId: form.bundleId }
+  : { platform: 'android', redirectUri: form.redirectUri || ANDROID_REDIRECT, sha1: form.sha1 };
 
 function ConnectForm({ form, dashboardOpened }: { form: SignInForm; dashboardOpened: boolean }) {
   const [note, setNote] = useState('');
@@ -57,7 +62,7 @@ function ConnectForm({ form, dashboardOpened }: { form: SignInForm; dashboardOpe
   const problem = form.cause !== undefined ? explainSignInError(form.cause, info) : form.error;
 
   // Back from the dashboard (the app comes to the front again): fill in a copied Client ID. Not on
-  // every return to the app, because Android tells the user each time an app reads the clipboard.
+  // every return to the app, because the phone tells the user (iPhone asks them) each time an app reads the clipboard.
   const paste = useClipboardClientId(dashboardOpened && !form.clientId.trim() && !form.busy, id => {
     form.setClientId(id);
     setInvalid(false);

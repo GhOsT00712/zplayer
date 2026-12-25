@@ -4,6 +4,7 @@
   "workspaces": [
     "android/app",
     "android/frontend",
+    "ios/app",
     "desktop",
     "shared/theme",
     "shared/library",
@@ -14,6 +15,7 @@
   "scripts": {
     "typecheck": "npm run typecheck --workspaces --if-present",
     "build:android": "npm run apk --workspace zplayer-android-app",
+    "build:ios": "npm run ipa --workspace zplayer-ios-app",
     "build:windows": "npm run tauri --workspace zplayer -- build",
     "build:mac": "npm run tauri --workspace zplayer -- build --target universal-apple-darwin",
     "preview:android": "npm run dev --workspace zplayer-android-frontend",

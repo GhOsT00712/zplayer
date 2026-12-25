@@ -3,7 +3,7 @@ import {
   Backdrop, BackButton, HeartIcon, NextIcon, PauseIcon, PlayIcon, PreviousIcon, QueueIcon, RepeatIcon, RoundButton,
   ShuffleIcon, formatTime, useLayer, type PlayerControls, type TrackInfo, type UpNextItem,
 } from '@zplayer/theme';
-import { DevicesIcon } from './icons';
+import { DevicesIcon, WallIcon } from './icons';
 
 const SWIPE = 60; // px sideways that opens or closes up next
 
@@ -28,12 +28,12 @@ function useSwipe(onSwipe: (direction: -1 | 1) => void) {
 }
 
 /**
- * Portrait now playing, laid out as the owner asked (18 Nov 2026): artist in bold caps, album in
- * light caps, the art (about 58% of the width), the seek bar along its bottom edge with the times
- * under it, the song title, then the controls, all sitting low on the screen. The album art, blurred, fills the background. "up next" is a panel that
+ * Portrait now playing, laid out as the owner asked (18 Nov 2026, title moved above the art 25 Dec
+ * 2026): artist in bold caps, album in light caps, the song title, the art (about 58% of the width),
+ * the seek bar along its bottom edge with the times under it, then the controls, all sitting low on the screen. The album art, blurred, fills the background. "up next" is a panel that
  * slides in from the right: swipe left, or the queue button. Back closes it first.
  */
-export function PhoneNowPlaying({ track, controls, queue, queueOpen, onQueue, onClose, onPick, onDevices, onArtist }: {
+export function PhoneNowPlaying({ track, controls, queue, queueOpen, onQueue, onClose, onPick, onDevices, onWall, onArtist }: {
   track: TrackInfo;
   controls: PlayerControls;
   /** Songs after the current one. */
@@ -43,6 +43,8 @@ export function PhoneNowPlaying({ track, controls, queue, queueOpen, onQueue, on
   onClose: () => void;
   onPick: (offset: number) => void;
   onDevices?: () => void;
+  /** Opens the album wall (iPhone; on Android it's the lock screen). */
+  onWall?: () => void;
   onArtist?: () => void;
 }) {
   const progress = track.durationMs ? controls.positionMs / track.durationMs : 0;
@@ -63,6 +65,7 @@ export function PhoneNowPlaying({ track, controls, queue, queueOpen, onQueue, on
           ? <button type="button" className="pn-artist" onClick={onArtist}><span>{track.artist}</span></button>
           : <p className="pn-artist"><span>{track.artist}</span></p>}
         <p className="pn-album">{track.album}</p>
+        <h1 className="pn-title">{track.title}</h1>
       </header>
 
       <div className="pn-art-row">
@@ -76,6 +79,7 @@ export function PhoneNowPlaying({ track, controls, queue, queueOpen, onQueue, on
           {controls.onLike && <RoundButton label="like" title={controls.liked ? 'unlike' : 'like'} size="sm" active={controls.liked}
             onClick={controls.onLike}><HeartIcon filled={controls.liked} /></RoundButton>}
           {onDevices && <RoundButton label="devices" size="sm" onClick={onDevices}><DevicesIcon /></RoundButton>}
+          {onWall && <RoundButton label="album wall" size="sm" onClick={onWall}><WallIcon /></RoundButton>}
           <RoundButton label="up next" size="sm" onClick={() => onQueue(true)}><QueueIcon /></RoundButton>
         </div>
       </div>
@@ -88,8 +92,6 @@ export function PhoneNowPlaying({ track, controls, queue, queueOpen, onQueue, on
           <span>−{formatTime(track.durationMs - controls.positionMs)}</span>
         </div>
       </div>
-
-      <h1 className="pn-title" key={`t-${track.title}`}>{track.title}</h1>
 
       <div className="pn-controls">
         <div className="pn-transport">

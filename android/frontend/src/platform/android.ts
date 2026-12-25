@@ -2,6 +2,7 @@
 // In a plain browser (the mock, the review page) none of this runs.
 import { exit, onBackButtonPress } from '@tauri-apps/api/app';
 import { inTauri } from '../mock/bridge';
+import { isIos } from './ios';
 
 declare global {
   interface Window {
@@ -16,7 +17,7 @@ declare global {
 }
 
 export function startAndroid() {
-  if (!inTauri) return;
+  if (!inTauri || isIos) return;
   const root = document.documentElement;
   root.classList.add('is-android');
 

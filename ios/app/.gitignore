@@ -1,0 +1,12 @@
+# Written by `tauri ios init` and Xcode; project.yml is the source for the Xcode project.
+/src-tauri/gen/schemas/
+/src-tauri/gen/apple/*.xcodeproj/
+/src-tauri/gen/apple/Externals/
+/src-tauri/gen/apple/assets/
+/src-tauri/gen/apple/Podfile
+/src-tauri/gen/apple/ExportOptions.plist
+/src-tauri/gen/apple/zplayer-ios_iOS/
+/src-tauri/gen/apple/Widget/Info.plist
+xcuserdata/
+/src-tauri/gen/apple/Assets.xcassets/AppIcon.appiconset/AppIcon-*.png
+/src-tauri/gen/apple/build/

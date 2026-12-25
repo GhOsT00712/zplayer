@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { invoke, isTauri } from '@tauri-apps/api/core';
 import { messageOf } from '@zplayer/library';
 import { ConfirmButton, Section, TextPage } from '@zplayer/theme';
+import { isIos } from '../../platform/ios';
 import { Choices, Swatches } from '../../phone/Choices';
 import type { Ctx } from './common';
 
@@ -18,7 +19,7 @@ export function SettingsPage({ ctx }: { ctx: Ctx }) {
     finally { setPairing(false); }
   };
   const { prefs, remote, sync } = ctx;
-  return <TextPage onBack={ctx.back} kicker="zplayer · android" title="settings">
+  return <TextPage onBack={ctx.back} kicker={`zplayer · ${isIos ? 'iphone' : 'android'}`} title="settings">
     <Section title="theme">
       <Choices label="Theme" value={prefs.theme} onChange={prefs.setTheme}
         options={[['dark', 'dark'], ['light', 'light'], ['system', 'follow phone']] as const} />
@@ -37,7 +38,8 @@ export function SettingsPage({ ctx }: { ctx: Ctx }) {
     </Section>
     <Section title="playback">
       <p>{remote
-        ? remote.status === 'connected' ? "Connected to the Spotify app on this phone, through Spotify's Android SDK."
+        ? remote.status === 'connected' ? `Connected to the Spotify app on this phone, through Spotify's ${isIos ? 'iOS' : 'Android'} SDK.`
+          : remote.status === 'asleep' ? "The Spotify app isn't playing. Pick a song and ZPLAYER opens Spotify for a moment to start it."
           : remote.status === 'connecting' ? 'Connecting to the Spotify app…'
           : `Not connected to the Spotify app. ${remote.error ?? ''}`
         : 'Playing through the Spotify app on this phone.'}</p>

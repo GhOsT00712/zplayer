@@ -1,0 +1,100 @@
+# Builds the iPhone app and runs its tests on a Mac. Publishes nothing: the unsigned IPA is attached to
+# the run, and has to be signed with your own Apple ID to install it (see ios/README.md).
+name: ios
+
+on:
+  pull_request:
+    paths: ['ios/**', 'android/frontend/**', 'shared/**', 'package-lock.json', '.github/workflows/ios.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ios-${{ github.ref }}
+  cancel-in-progress: false
+
+defaults:
+  run:
+    shell: bash
+
+env:
+  APPLE: ios/app/src-tauri/gen/apple
+
+# Intel Macs, because GitHub kept having no Apple silicon ones free
+jobs:
+  # The app itself, for a real iPhone
+  ipa:
+    runs-on: macos-26-intel
+    timeout-minutes: 75
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - uses: dtolnay/rust-toolchain@stable
+        with: { targets: aarch64-apple-ios }
+      - uses: Swatinem/rust-cache@v2
+        with: { workspaces: 'ios/app/src-tauri -> target' }
+      - run: xcodebuild -version && bash ios/ci-tools.sh
+      - run: npm ci
+      - run: npm run build:ios
+      - name: Check what was built
+        run: |
+          mkdir dist
+          find "$APPLE/build" -name '*.ipa' -exec cp {} dist/ZPLAYER_ios-unsigned.ipa \;
+          unzip -q dist/ZPLAYER_ios-unsigned.ipa -d /tmp/ipa
+          app=/tmp/ipa/Payload/ZPLAYER.app
+          ls "$app" "$app/PlugIns"
+          plutil -p "$app/Info.plist"
+          test -d "$app/PlugIns/ZPlayerWidget.appex"
+          test -f "$app/Frameworks/SpotifyiOS.framework/SpotifyiOS"
+          for key in NSSupportsLiveActivities UIBackgroundModes NSCameraUsageDescription NSLocalNetworkUsageDescription LSApplicationQueriesSchemes CFBundleURLTypes; do
+            plutil -extract "$key" xml1 -o - "$app/Info.plist" > /dev/null || { echo "missing $key"; exit 1; }
+          done
+      - uses: actions/upload-artifact@v4
+        with: { name: ZPLAYER-ios-unsigned, path: dist/*.ipa, if-no-files-found: error }
+
+  # The same app in the simulator: unit tests, then start it and take a picture
+  simulator:
+    runs-on: macos-26-intel
+    timeout-minutes: 75
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - uses: dtolnay/rust-toolchain@stable
+        with: { targets: x86_64-apple-ios }
+      - uses: Swatinem/rust-cache@v2
+        with: { workspaces: 'ios/app/src-tauri -> target' }
+      - run: xcodebuild -version && bash ios/ci-tools.sh
+      - run: npm ci
+      - run: npm run simulator --workspace zplayer-ios-app
+      # after the build, because the app only compiles once its web files exist
+      - run: cargo test --lib --manifest-path ios/app/src-tauri/Cargo.toml
+      - name: Start a simulator
+        run: |
+          id=$(xcrun simctl list devices available --json | jq -r '[.devices[][] | select(.name | test("^iPhone [0-9]+ Pro$"))] | last | .udid')
+          echo "SIM=$id" >> "$GITHUB_ENV"
+          xcrun simctl bootstatus "$id" -b
+      - name: Swift tests
+        run: |
+          xcodebuild test -project "$APPLE/zplayer-ios.xcodeproj" -scheme ZPlayerTests \
+            -destination "id=$SIM" -resultBundlePath /tmp/tests.xcresult CODE_SIGNING_ALLOWED=NO
+          mkdir -p shots
+          xcrun xcresulttool export attachments --path /tmp/tests.xcresult --output-path shots
+      - name: Start the app and take a picture
+        run: |
+          app=$(find "$APPLE/build" -type d -name ZPLAYER.app | head -1)
+          xcrun simctl install "$SIM" "$app"
+          xcrun simctl launch "$SIM" io.zplayer.ios
+          sleep 40
+          xcrun simctl io "$SIM" screenshot shots/app.png
+          # still running, not crashed
+          xcrun simctl spawn "$SIM" launchctl list | grep io.zplayer.ios
+      - if: always()
+        run: |
+          mkdir -p shots
+          cp ~/Library/Logs/DiagnosticReports/*ZPLAYER* shots/ 2>/dev/null || true
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with: { name: pictures, path: shots }

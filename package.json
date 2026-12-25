@@ -4,7 +4,7 @@
   "workspaces": [
     "android/app",
     "android/frontend",
-    "windows",
+    "desktop",
     "shared/theme",
     "shared/library",
     "tv/app",

@@ -1,4 +1,4 @@
-# ZPLAYER for Windows
+# ZPLAYER for Windows and Mac
 
 A Spotify player for Windows in the style of the Zune HD: huge lowercase titles, pivots you swipe
 between, album art filling the background, and a full-screen album-art wall. Built with Tauri v2,
@@ -88,8 +88,8 @@ This produces:
 
 | File | What it is |
 | --- | --- |
-| `windows/app/src-tauri/target/release/bundle/nsis/ZPLAYER_0.1.0_x64-setup.exe` | the installer to share or install |
-| `windows/app/src-tauri/target/release/zplayer.exe` | the app itself, runnable without installing |
+| `desktop/app/src-tauri/target/release/bundle/nsis/ZPLAYER_0.1.0_x64-setup.exe` | the installer to share or install |
+| `desktop/app/src-tauri/target/release/zplayer.exe` | the app itself, runnable without installing |
 
 The first release build takes several minutes, and Tauri downloads the NSIS installer tool on the first
 run. The installer isn't code-signed, so Windows SmartScreen may warn when you open it; choose
@@ -125,12 +125,12 @@ rustup target add aarch64-apple-darwin x86_64-apple-darwin
 npm run build:mac
 ```
 
-The disk image lands in `windows/app/src-tauri/target/universal-apple-darwin/release/bundle/dmg/`.
-Every pull request that touches this app also builds one, attached to its **mac** run on GitHub.
+The disk image lands in `desktop/app/src-tauri/target/universal-apple-darwin/release/bundle/dmg/`.
+Every pull request that touches this app also builds one, attached to its **desktop** run on GitHub.
 
 ## Other commands
 
-Run these from `windows/`.
+Run these from `desktop/`.
 
 | Command | What it does |
 | --- | --- |

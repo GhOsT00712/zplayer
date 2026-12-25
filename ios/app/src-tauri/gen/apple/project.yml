@@ -60,10 +60,6 @@ targets:
         NSLocalNetworkUsageDescription: ZPLAYER sends your own TV its Spotify sign-in over your home network.
     entitlements:
       path: zplayer-ios_iOS/zplayer-ios_iOS.entitlements
-    scheme:
-      environmentVariables:
-        RUST_BACKTRACE: full
-        RUST_LOG: info
     settings:
       base:
         PRODUCT_NAME: ZPLAYER
@@ -140,6 +136,18 @@ targets:
         SWIFT_ACTIVE_COMPILATION_CONDITIONS: $(inherited) ZPLAYER_TESTS
         GENERATE_INFOPLIST_FILE: true
 schemes:
+  # The name Tauri builds
+  zplayer-ios_iOS:
+    build:
+      targets:
+        zplayer-ios_iOS: all
+    run:
+      # Attaching the debugger to an iPhone can take minutes on iOS 26, with nothing on its screen.
+      # To debug, turn it on in Product > Scheme > Edit Scheme > Run.
+      debugEnabled: false
+      environmentVariables:
+        RUST_BACKTRACE: full
+        RUST_LOG: info
   ZPlayerTests:
     build:
       targets:

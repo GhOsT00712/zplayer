@@ -15,8 +15,8 @@ packages:
 settings:
   base:
     SWIFT_VERSION: "5.0"
-    MARKETING_VERSION: 0.3.0
-    CURRENT_PROJECT_VERSION: 0.3.0
+    MARKETING_VERSION: 0.4.0
+    CURRENT_PROJECT_VERSION: 0.4.0
     ENABLE_BITCODE: false
 targets:
   zplayer-ios_iOS:
@@ -38,8 +38,8 @@ targets:
       path: zplayer-ios_iOS/Info.plist
       properties:
         CFBundleDisplayName: ZPLAYER
-        CFBundleShortVersionString: 0.3.0
-        CFBundleVersion: "0.3.0"
+        CFBundleShortVersionString: 0.4.0
+        CFBundleVersion: "0.4.0"
         LSRequiresIPhoneOS: true
         UILaunchStoryboardName: LaunchScreen
         UIRequiredDeviceCapabilities: [arm64, metal]

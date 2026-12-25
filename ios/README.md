@@ -56,7 +56,16 @@ Windows or Android: in that app on the
 If the lock screen card shows grey blocks instead of the song, turn on **Settings > Face ID & Passcode >
 Allow Access When Locked > Live Activities** on the iPhone.
 
-The `ios` workflow also attaches an unsigned IPA to each run, for tools that sign with your own Apple ID.
+## Install the IPA without building
+
+Each [release](https://github.com/GhOsT00712/zplayer/releases/latest) has an unsigned IPA,
+`ZPLAYER_<version>_ios-unsigned.ipa`. An iPhone won't open it as it is: use a tool that signs apps with
+your own Apple ID, such as [AltStore](https://altstore.io/) or [Sideloadly](https://sideloadly.io/). With a
+free Apple ID the app expires after 7 days, and you renew it by signing it again. Keep the lock screen
+card's extension (`ZPlayerWidget`) if the tool offers to remove it.
+
+The tool may change the app's bundle ID, so add the one ZPLAYER's sign-in screen shows to your Spotify
+app, not one from a guide. The `ios` workflow also attaches an IPA to each pull request it runs on.
 
 ## How it's built
 

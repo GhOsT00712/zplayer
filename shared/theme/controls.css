@@ -87,6 +87,11 @@
 :root[data-frameless] :is(.home-bar, .hub-bar) { padding-right: max(0px, calc(var(--window-controls-w) - var(--gutter) + 8px)); }
 :root[data-frameless] .now-top { padding-right: calc(var(--window-controls-w) + 8px); }
 
+/* Mac: the system draws its window buttons over a strip at the top; everything starts below it */
+:root[data-titlebar=overlay] { --titlebar-h: 28px; }
+:root[data-titlebar=overlay] :is(.shell, .now) { padding-top: var(--titlebar-h); }
+.title-bar { position: fixed; inset: 0 0 auto; z-index: 40; height: var(--titlebar-h, 28px); }
+
 /* Top bars move the window (Tauri: data-tauri-drag-region). Text inside them lets the press fall
    through to the bar, so dragging the label or clock moves the window too; buttons still click. */
 [data-tauri-drag-region] * { pointer-events: none; }

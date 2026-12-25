@@ -15,6 +15,8 @@ export interface Ctx {
   back: () => void;
   /** The music hub switched pivots: keeps the top menu on the section that is showing. */
   onPivot?: (pivot: number) => void;
+  /** Swiped past the first or last pivot: move on in the app's own menu. */
+  onEdge?: (delta: 1 | -1) => void;
   /** The top menu lists every music pivot, history included, so the music pages don't repeat them. */
   menuHasPivots?: boolean;
   /** False while another layer (now playing) covers the page. */

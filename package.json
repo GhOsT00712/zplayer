@@ -17,6 +17,7 @@
     "build:android": "npm run apk --workspace zplayer-android-app",
     "build:ios": "npm run ipa --workspace zplayer-ios-app",
     "build:windows": "npm run tauri --workspace zplayer -- build",
+    "build:mac": "npm run tauri --workspace zplayer -- build --target universal-apple-darwin",
     "preview:android": "npm run dev --workspace zplayer-android-frontend",
     "relay:tv": "node tv/relay/local.mjs",
     "relay:serve": "node tv/relay/server.mjs",

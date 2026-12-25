@@ -2,8 +2,9 @@ import { getCurrentWindow } from '@tauri-apps/api/window';
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { messageOf, type PlaybackEngine } from '@zplayer/library';
 import { useAccount, useLiked, useLibrarySync, usePlayback, usePlaylists, useSongs } from '@zplayer/library/react';
-import { MiniPlayer, Mosaic, NowPlaying, PageBackground, Route, Shell, TopMenu, WindowControls, spacePressesButton, type FullscreenAdapter, type PlayerControls } from '@zplayer/theme';
+import { MiniPlayer, Mosaic, NowPlaying, PageBackground, Route, Shell, TitleBar, TopMenu, WindowControls, spacePressesButton, useSwipe, type FullscreenAdapter, type PlayerControls } from '@zplayer/theme';
 import type { Environment } from '../platform/environment';
+import { isMac } from '../platform/os';
 import { usePrefs } from '@zplayer/desktop-ui/usePrefs';
 import type { SdkEngine } from '../playback/sdkEngine';
 import { artOf, trackInfo } from '@zplayer/desktop-ui/format';
@@ -21,6 +22,10 @@ import { StartPage } from '@zplayer/desktop-ui/screens/StartPage';
 import './app.css';
 
 type StackEntry = { key: number; route: RouteName };
+/** The menu's sections in the order a swipe visits them. The music ones come first, by pivot number. */
+const SWIPE: RouteName[] = [
+  ...Object.values(PIVOT).map((pivot): RouteName => ({ kind: 'music', pivot })), { kind: 'search' }, { kind: 'settings' },
+];
 const HOME: StackEntry[] = [{ key: 0, route: { kind: 'home' } }];
 
 /** Full screen for the Tauri window (the browser Fullscreen API doesn't resize a Tauri window). */
@@ -76,7 +81,7 @@ export function App({ engine, environment }: { engine: SdkEngine & PlaybackEngin
     }, 250);
   }, [engine]);
 
-  // The window has no Windows title bar; these drive our own minimize / maximize / close buttons.
+  // On Windows the window has no title bar; these drive our own minimize / maximize / close buttons.
   const [maximized, setMaximized] = useState(false);
   useEffect(() => {
     const check = () => void getCurrentWindow().isMaximized().then(setMaximized).catch(() => {});
@@ -121,9 +126,21 @@ export function App({ engine, environment }: { engine: SdkEngine & PlaybackEngin
   const open = useCallback((route: RouteName) => setStack(s => [...s, { key: nextKey.current++, route }]), []);
   const back = useCallback(() => setStack(s => s.length > 1 ? s.slice(0, -1) : s), []);
   const onPivot = useCallback((pivot: number) => setStack(s => s.map((entry, i) => i === s.length - 1 && entry.route.kind === 'music' ? { ...entry, route: { ...entry.route, pivot } } : entry)), []);
+  // Swiping goes through the menu's sections in order and around again; home leads to the first one.
+  const swipeRoute = stack[stack.length - 1]!.route;
+  const swipeFrom = swipeRoute.kind === 'home' ? -1 : swipeRoute.kind === 'music' ? swipeRoute.pivot ?? 0
+    : SWIPE.findIndex(route => route.kind === swipeRoute.kind);
+  const swipeTo = useCallback((delta: 1 | -1) => {
+    if (swipeFrom < 0 && delta < 0) return;
+    const route = SWIPE[(swipeFrom + delta + SWIPE.length) % SWIPE.length]!;
+    setStack([...HOME, { key: nextKey.current++, route }]);
+  }, [swipeFrom]);
+  // Songs to search are hubs, which handle the swipe themselves and call swipeTo at their ends.
+  const shellRef = useRef<HTMLDivElement>(null);
+  useSwipe(shellRef, swipeTo, signedIn && (swipeRoute.kind === 'home' || swipeRoute.kind === 'settings') && !nowOpen && !fullOpen);
   const closeFull = useCallback(() => setFullOpen(false), []);
 
-  // Keys: Esc / Backspace / Alt+← / mouse back go back (closing full screen, then now playing first).
+  // Keys: Esc / Backspace / Alt+← / ⌘[ / mouse back go back (closing full screen, then now playing first).
   // F toggles full screen while something is playing; Space plays/pauses on the playing screens.
   useEffect(() => {
     const goBack = () => {
@@ -137,7 +154,7 @@ export function App({ engine, environment }: { engine: SdkEngine & PlaybackEngin
       const key = event.key.toLowerCase();
       // Space presses the button the keyboard is on; anywhere else it plays or pauses.
       if (key === ' ' && spacePressesButton(event.target)) return;
-      if (key === 'escape' || key === 'backspace' || (event.altKey && key === 'arrowleft')) {
+      if (key === 'escape' || key === 'backspace' || (event.altKey && key === 'arrowleft') || (isMac && event.metaKey && key === '[')) {
         event.preventDefault();
         if (!event.repeat) goBack();
         return;
@@ -163,10 +180,10 @@ export function App({ engine, environment }: { engine: SdkEngine & PlaybackEngin
     return () => { window.removeEventListener('keydown', onKey); window.removeEventListener('mouseup', onMouse); };
   }, [fullOpen, nowOpen, track, action, engine, back]);
 
-  const windowControls = !fullOpen && <WindowControls maximized={maximized}
+  const windowControls = !fullOpen && (isMac ? <TitleBar /> : <WindowControls maximized={maximized}
     onMinimize={() => void getCurrentWindow().minimize()}
     onToggleMaximize={() => void getCurrentWindow().toggleMaximize()}
-    onClose={() => void getCurrentWindow().close()} />;
+    onClose={() => void getCurrentWindow().close()} />);
 
   if (account.status.kind === 'loading') return <><Shell><Route visible><StartingPage /></Route></Shell>{windowControls}</>;
 
@@ -243,12 +260,12 @@ export function App({ engine, environment }: { engine: SdkEngine & PlaybackEngin
 
   const artist = song?.artists[0];
   return <PageBackground.Provider value={setPageBackground}>
-    <Shell background={pageBackground ?? track?.art} header={header}
+    <Shell ref={shellRef} background={pageBackground ?? track?.art} header={header}
       footer={track && <MiniPlayer track={track} controls={controls} onOpen={() => setNowOpen(true)} />}>
       {stack.map((entry, i) => {
         const top = i === stack.length - 1;
         const ctx: Ctx = {
-          engine, prefs, open, back, onPivot, menuHasPivots: true, inputEnabled: top && !nowOpen && !fullOpen, action, busy, sync,
+          engine, prefs, open, back, onPivot, onEdge: swipeTo, menuHasPivots: true, inputEnabled: top && !nowOpen && !fullOpen, action, busy, sync,
           playingId: song?.id,
         };
         return <Route key={entry.key} visible={top}>{page(entry.route, ctx)}</Route>;

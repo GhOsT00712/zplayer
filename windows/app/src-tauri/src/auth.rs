@@ -1,6 +1,6 @@
-//! Spotify sign-in for Windows. Token refresh, the API proxy, scopes and errors live in
-//! `zplayer-spotify-auth`; this file keeps what is Windows-only: the loopback redirect, the
-//! Credential Manager store and the Tauri command wrappers.
+//! Spotify sign-in for Windows and the Mac. Token refresh, the API proxy, scopes and errors live in
+//! `zplayer-spotify-auth`; this file keeps what is desktop-only: the loopback redirect, the
+//! Credential Manager or Keychain store and the Tauri command wrappers.
 
 use std::sync::Arc;
 use std::time::{Duration, Instant};

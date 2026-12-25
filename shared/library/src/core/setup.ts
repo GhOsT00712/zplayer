@@ -1,4 +1,4 @@
-// Guided Spotify setup, shared by Windows, Android and iPhone: what to enter in the Spotify Developer
+// Guided Spotify setup, shared by the computer apps (Windows and Mac), Android and iPhone: what to enter in the Spotify Developer
 // Dashboard, finding a Client ID in pasted text, and one-line fixes for the errors people hit
 // while setting up. Plain data and functions only, so each app draws it their own way.
 import type { Failure } from './model';
@@ -15,6 +15,7 @@ export const RELEASE_SHA1 = '8B:11:F4:1A:52:8E:8B:BF:E7:DE:81:C5:EF:83:13:2A:12:
 /** Spotify lets at most this many people use one Client ID in Development Mode. */
 export const USERS_PER_CLIENT_ID = 5;
 
+/** 'windows' covers the Mac app too: same redirect URI, same steps. */
 export type SetupPlatform = 'windows' | 'android' | 'ios';
 
 /** What this install of ZPLAYER needs in the dashboard. */
@@ -81,8 +82,8 @@ export function setupGuide(info: SetupInfo): SetupGuide {
         values: [{ label: 'phone redirect uri', value: ANDROID_REDIRECT }, ...androidValues(undefined)],
       }
     : {
-        text: 'Using ZPLAYER on Windows too? Use this same app: also tick Web Playback SDK and add the Windows redirect URI. Windows then signs in with the same Client ID. Your TV signs in through this phone, so it needs nothing more.',
-        values: [{ label: 'windows redirect uri', value: WINDOWS_REDIRECT }],
+        text: 'Using ZPLAYER on a Windows PC or a Mac too? Use this same app: also tick Web Playback SDK and add the computer redirect URI. The computer then signs in with the same Client ID. Your TV signs in through this phone, so it needs nothing more.',
+        values: [{ label: 'computer redirect uri', value: WINDOWS_REDIRECT }],
       };
   return { steps, everywhere };
 }

@@ -2,7 +2,7 @@
 name = "zplayer"
 version = "0.3.0"
 edition = "2021"
-description = "ZPLAYER: a Zune HD-styled Spotify player for Windows"
+description = "ZPLAYER: a Zune HD-styled Spotify player for Windows and the Mac"
 
 [build-dependencies]
 tauri-build = { version = "2", features = [] }
@@ -22,6 +22,7 @@ zplayer-spotify-auth = { path = "../../../shared/spotify-auth" }
 keyring = { version = "3.6", features = ["windows-native"] }
 
 [target.'cfg(target_os = "macos")'.dependencies]
+arboard = { version = "3", default-features = false }
 keyring = { version = "3.6", features = ["apple-native"] }
 
 [target.'cfg(target_os = "linux")'.dependencies]

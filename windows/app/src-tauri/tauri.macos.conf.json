@@ -1,0 +1,10 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "bundle": {
+    "targets": ["app", "dmg"],
+    "icon": ["icons/macos/128x128.png", "icons/macos/128x128@2x.png", "icons/macos/512x512.png", "icons/macos/512x512@2x.png"],
+    "category": "Music",
+    "longDescription": "A Zune HD-styled Spotify player for the Mac.",
+    "macOS": { "minimumSystemVersion": "13.0", "signingIdentity": "-" }
+  }
+}

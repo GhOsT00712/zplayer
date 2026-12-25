@@ -59,6 +59,11 @@ export function WindowControls({ maximized, onMinimize, onToggleMaximize, onClos
   </div>;
 }
 
+/** The strip under the Mac's own window buttons: keeps the page clear of them and drags the window. */
+export function TitleBar() {
+  return <div className="title-bar" data-tauri-drag-region data-no-swipe />;
+}
+
 /** Circled icon followed by a lowercase label, for page actions (play, shuffle, save, follow). */
 export function ActionButton({ icon, label, onClick, active }: {
   icon: ReactNode; label: string; onClick: () => void; active?: boolean;

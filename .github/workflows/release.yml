@@ -1,5 +1,5 @@
-# Publishes a release for every push to main: builds the Windows installer and signed phone and TV
-# APKs, then creates the version tag and a PUBLIC GitHub release together once every build passes.
+# Publishes a release for every push to main: builds the Windows installer, the Mac app and signed
+# phone and TV APKs, then creates the version tag and a PUBLIC GitHub release together once every build passes.
 #
 # The version is the next patch after the newest v* tag. For a bigger jump, raise the version in the
 # tauri.conf.json files and the next release uses it. The version is written into the apps during the
@@ -98,6 +98,35 @@ jobs:
       - uses: actions/upload-artifact@v4
         with: { name: windows, path: dist/*, if-no-files-found: error }
 
+  macos:
+    needs: version
+    env:
+      TAG: ${{ needs.version.outputs.tag }}
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+        with: { ref: '${{ needs.version.outputs.sha }}' }
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - uses: dtolnay/rust-toolchain@stable
+        with: { targets: 'aarch64-apple-darwin,x86_64-apple-darwin' }
+      - uses: Swatinem/rust-cache@v2
+        with: { workspaces: 'windows/app/src-tauri -> target' }
+      - name: Write the version into the app
+        run: |
+          f=windows/app/src-tauri/tauri.conf.json
+          jq --arg v "${TAG#v}" '.version = $v' "$f" > "$RUNNER_TEMP/conf.json"
+          cp "$RUNNER_TEMP/conf.json" "$f"
+      - run: npm ci
+      - run: npm run build:mac
+      - name: Stage the disk image
+        run: |
+          mkdir dist
+          v="${TAG#v}"
+          cp "windows/app/src-tauri/target/universal-apple-darwin/release/bundle/dmg/ZPLAYER_${v}_universal.dmg" "dist/ZPLAYER_${v}_macos-universal.dmg"
+      - uses: actions/upload-artifact@v4
+        with: { name: macos, path: dist/*, if-no-files-found: error }
+
   android:
     needs: version
     env:
@@ -169,7 +198,7 @@ jobs:
         with: { name: android, path: dist/*, if-no-files-found: error }
 
   release:
-    needs: [version, windows, android]
+    needs: [version, windows, macos, android]
     env:
       TAG: ${{ needs.version.outputs.tag }}
     runs-on: ubuntu-latest

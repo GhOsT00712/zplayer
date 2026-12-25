@@ -67,5 +67,5 @@ export function MusicHub({ ctx, pivot = PIVOT.songs }: { ctx: Ctx; pivot?: numbe
     { id: 'playlists', label: 'playlists', render: () => <PlaylistsPane ctx={ctx} /> },
     { id: 'artists', label: 'artists', render: () => <ArtistsPane ctx={ctx} /> },
   ];
-  return <Hub title="music" items={pivots} initial={pivot} inputEnabled={ctx.inputEnabled} onBack={ctx.back} onPivot={ctx.onPivot} plain={ctx.menuHasPivots} />;
+  return <Hub title="music" items={pivots} initial={pivot} inputEnabled={ctx.inputEnabled} onBack={ctx.back} onPivot={ctx.onPivot} onEdge={ctx.onEdge} plain={ctx.menuHasPivots} />;
 }

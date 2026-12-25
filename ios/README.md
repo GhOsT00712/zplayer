@@ -72,5 +72,5 @@ The `ios` workflow also attaches an unsigned IPA to each run, for tools that sig
   <http://127.0.0.1:5177/?platform=ios>.
 
 `npm run build:ios` builds the unsigned IPA on a Mac. `npm run simulator --workspace zplayer-ios-app`
-builds for the simulator, where the Spotify app can't be installed. On GitHub the simulator tests are
-optional: start them under Actions > ios > Run workflow.
+builds for the simulator, where the Spotify app can't be installed. GitHub only builds
+the IPA; run the Swift tests (`ZPlayerTests`) from Xcode.

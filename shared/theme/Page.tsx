@@ -1,4 +1,4 @@
-import { createContext, useContext, useEffect, useLayoutEffect, useRef, type ReactNode } from 'react';
+import { createContext, useContext, useEffect, useLayoutEffect, useRef, type ReactNode, type Ref } from 'react';
 import { BackButton } from './Controls';
 import { Backdrop } from './Player';
 import './page.css';
@@ -7,8 +7,8 @@ import './page.css';
  * App frame: one album-art backdrop behind every page, an optional top menu, the page area, and the
  * mini player pinned below. With a `header`, pages hide their own corner back buttons (the menu has one).
  */
-export function Shell({ background, header, footer, children }: { background?: string; header?: ReactNode; footer?: ReactNode; children: ReactNode }) {
-  return <div className={`shell${header ? ' has-menu' : ''}`}>
+export function Shell({ ref, background, header, footer, children }: { ref?: Ref<HTMLDivElement>; background?: string; header?: ReactNode; footer?: ReactNode; children: ReactNode }) {
+  return <div ref={ref} className={`shell${header ? ' has-menu' : ''}`}>
     <Backdrop src={background} variant="hub" />
     {header}
     <div className="shell-main">{children}</div>

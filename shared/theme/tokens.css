@@ -26,6 +26,7 @@
   --font: "Segoe UI Variable Display", "Segoe UI", Selawik, system-ui, sans-serif;
   --font-text: "Segoe UI Variable Text", "Segoe UI", Selawik, system-ui, sans-serif;
   --fs-hub: clamp(150px, min(26vw, 40vh), 380px);
+  --fs-page: clamp(96px, min(16vw, 22vh), 240px); /* the heading of a menu section */
   --fs-pivot: clamp(40px, 4.8vw, 68px);
   --fs-now-title: clamp(36px, 4.2vw, 60px);
   --fs-row-lg: 34px;

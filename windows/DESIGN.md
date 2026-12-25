@@ -31,7 +31,8 @@ When it looks right, check it in the real app with `npm run tauri dev` (restart 
 | Change the default accent or theme | `src/app/usePrefs.ts` (`'magenta'`, `'dark'`) and the same defaults in `src/main.tsx`. |
 | Turn animations on or off | In the app: **settings → animations** (on, off, follow windows). The default (`'system'`, which follows Windows) is in `src/app/usePrefs.ts`. "on" keeps animations even when Windows' **Animation effects** is off, which otherwise reaches the app as reduce-motion and stops the full-screen flips. |
 | Change the font | `tokens.css`: `--font` (display: titles, rows) and `--font-text` (body, small caps). |
-| Make the huge page titles bigger or smaller | `tokens.css`: `--fs-hub`. Short windows use their own value in the `@media (max-height: 720px)` block below it. |
+| Make the big heading below the menu bigger or smaller | `tokens.css`: `--fs-page`. Every menu section uses it. |
+| Make the hub titles on the TV and phone bigger or smaller | `tokens.css`: `--fs-hub`. Short windows use their own value in the `@media (max-height: 720px)` block below it. |
 | Change pivot header size | `tokens.css`: `--fs-pivot`. |
 | Change list row text size | `tokens.css`: `--fs-row`, `--fs-row-lg`. |
 | Change the playing window's song-title headline or the artist line under it | `tokens.css`: `--fs-now-headline` (song title), `--fs-now-title` (artist). |

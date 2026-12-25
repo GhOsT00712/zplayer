@@ -54,11 +54,14 @@ function HomeTileButton({ tile, index }: { tile: HomeTile; index: number }) {
 export function TopMenu({ menu, current = 0, onBack, stack }: {
   menu: MenuEntry[]; current?: number; onBack?: () => void; stack?: boolean;
 }) {
+  // A swipe can move to a section whose word is scrolled out of a narrow window.
+  const nav = useRef<HTMLElement>(null);
+  useEffect(() => { nav.current?.querySelector('.is-current')?.scrollIntoView({ block: 'nearest', inline: 'nearest' }); }, [current]);
   return <div className={`top-menu${stack ? ' is-stacked' : ''}`}>
     <span className="home-strip" aria-hidden="true" />
     <header className="home-top" data-tauri-drag-region data-no-swipe>
       <button type="button" className="home-back" aria-label="back" title="back" disabled={!onBack} onClick={onBack}><BackIcon /></button>
-      <nav className="home-nav" aria-label="Main menu">
+      <nav ref={nav} className="home-nav" aria-label="Main menu">
         {menu.map((entry, i) => <button key={entry.label} type="button" className={`home-nav-item${i === current ? ' is-current' : ''}`}
           aria-current={i === current ? 'page' : undefined} onClick={entry.onClick}>{entry.label}</button>)}
       </nav>

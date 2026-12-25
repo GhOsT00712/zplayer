@@ -15,7 +15,7 @@ function Results({ ctx, query }: { ctx: Ctx; query: string }) {
 /** Spotify song search: 10 results per request, the next page loads on scroll. */
 export function SearchHub({ ctx }: { ctx: Ctx }) {
   const [draft, setDraft] = useState('');
-  const pivots: PivotItem[] = [{ id: 'songs', label: 'songs', render: () => <Results ctx={ctx} query={draft} /> }];
-  return <Hub title="search" items={pivots} inputEnabled={ctx.inputEnabled} onBack={ctx.back}
+  const pivots: PivotItem[] = [{ id: 'songs', label: ctx.menuHasPivots ? 'search' : 'songs', render: () => <Results ctx={ctx} query={draft} /> }];
+  return <Hub title="search" items={pivots} inputEnabled={ctx.inputEnabled} onBack={ctx.back} onEdge={ctx.onEdge} plain={ctx.menuHasPivots}
     subheader={<SearchBox value={draft} onChange={setDraft} autoFocus />} />;
 }

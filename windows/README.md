@@ -158,6 +158,9 @@ a menu along the top of every screen except the playing window · home (pins wit
 songs, playlists) · playlist pages · search (songs) · devices · settings (account, theme, animations, playback)
 · diagnostics · the player bar · the playing window with seeking · full screen (**F**).
 
+Swipe sideways with two fingers on the trackpad (or Shift + mouse wheel) to move through songs, history,
+albums, playlists, artists, search and settings.
+
 The window has no Windows title bar. Drag it by the top bar of any page (double-click to maximize);
 minimize, maximize and close are the small buttons in the top-right corner.
 

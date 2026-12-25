@@ -54,7 +54,7 @@ jobs:
             if [ -n "$latest" ] && git merge-base --is-ancestor HEAD "$latest"; then
               echo "This commit is already released in $latest"; exit 1
             fi
-            app=v$(jq -r .version {windows,android,tv}/app/src-tauri/tauri.conf.json | sort -V | tail -1)
+            app=v$(jq -r .version {desktop,android,tv}/app/src-tauri/tauri.conf.json | sort -V | tail -1)
             if [ -z "$latest" ]; then
               tag="$app"
             else
@@ -79,11 +79,11 @@ jobs:
         with: { node-version: 22, cache: npm }
       - uses: dtolnay/rust-toolchain@stable
       - uses: Swatinem/rust-cache@v2
-        with: { workspaces: 'windows/app/src-tauri -> target' }
+        with: { workspaces: 'desktop/app/src-tauri -> target' }
       - name: Write the version into the app
         shell: bash
         run: |
-          for f in windows/app/src-tauri/tauri.conf.json; do
+          for f in desktop/app/src-tauri/tauri.conf.json; do
             jq --arg v "${TAG#v}" '.version = $v' "$f" > "$RUNNER_TEMP/conf.json"
             cp "$RUNNER_TEMP/conf.json" "$f"
           done
@@ -94,7 +94,7 @@ jobs:
         run: |
           mkdir dist
           v="${TAG#v}"
-          cp "windows/app/src-tauri/target/release/bundle/nsis/ZPLAYER_${v}_x64-setup.exe" "dist/ZPLAYER_${v}_windows-x64-setup.exe"
+          cp "desktop/app/src-tauri/target/release/bundle/nsis/ZPLAYER_${v}_x64-setup.exe" "dist/ZPLAYER_${v}_windows-x64-setup.exe"
       - uses: actions/upload-artifact@v4
         with: { name: windows, path: dist/*, if-no-files-found: error }
 
@@ -102,7 +102,7 @@ jobs:
     needs: version
     env:
       TAG: ${{ needs.version.outputs.tag }}
-    runs-on: macos-latest
+    runs-on: macos-26-intel # GitHub often has no free arm64 machine; the app is universal either way
     steps:
       - uses: actions/checkout@v4
         with: { ref: '${{ needs.version.outputs.sha }}' }
@@ -111,10 +111,10 @@ jobs:
       - uses: dtolnay/rust-toolchain@stable
         with: { targets: 'aarch64-apple-darwin,x86_64-apple-darwin' }
       - uses: Swatinem/rust-cache@v2
-        with: { workspaces: 'windows/app/src-tauri -> target' }
+        with: { workspaces: 'desktop/app/src-tauri -> target' }
       - name: Write the version into the app
         run: |
-          f=windows/app/src-tauri/tauri.conf.json
+          f=desktop/app/src-tauri/tauri.conf.json
           jq --arg v "${TAG#v}" '.version = $v' "$f" > "$RUNNER_TEMP/conf.json"
           cp "$RUNNER_TEMP/conf.json" "$f"
       - run: npm ci
@@ -123,7 +123,7 @@ jobs:
         run: |
           mkdir dist
           v="${TAG#v}"
-          cp "windows/app/src-tauri/target/universal-apple-darwin/release/bundle/dmg/ZPLAYER_${v}_universal.dmg" "dist/ZPLAYER_${v}_macos-universal.dmg"
+          cp "desktop/app/src-tauri/target/universal-apple-darwin/release/bundle/dmg/ZPLAYER_${v}_universal.dmg" "dist/ZPLAYER_${v}_macos-universal.dmg"
       - uses: actions/upload-artifact@v4
         with: { name: macos, path: dist/*, if-no-files-found: error }
 

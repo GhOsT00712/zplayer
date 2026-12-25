@@ -1,5 +1,5 @@
 #!/bin/bash
-# Installs the app from a DMG, opens it and checks that the sign-in screen appears. Used by .github/workflows/mac.yml.
+# Installs the app from a DMG, opens it and checks that the sign-in screen appears. Used by .github/workflows/desktop.yml.
 # usage: mac-smoke.sh <dmg> <screenshot folder>
 set -euo pipefail
 dmg="$1"; shots="$2"

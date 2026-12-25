@@ -2,8 +2,8 @@
 
 ZPLAYER is a Spotify player with apps for Windows, Mac, Android phones, iPhone and Android TV built with Tauri v2 and React.
 
-- [Windows setup and build](windows/README.md)
-- [Mac setup and build](windows/README.md#mac)
+- [Windows setup and build](desktop/README.md)
+- [Mac setup and build](desktop/README.md#mac)
 - [Android setup and build](android/app/README.md), including [Spotify setup for the downloaded app](android/app/README.md#set-up-the-downloaded-app)
 - [iPhone setup and build](ios/README.md)
 - [Android TV setup and pairing](tv/README.md)
@@ -17,7 +17,7 @@ ZPLAYER is a Spotify player with apps for Windows, Mac, Android phones, iPhone a
 | `ios/` | Tauri iPhone app and Swift Spotify bridge, using the frontend in `android/frontend/` |
 | `tv/` | Android TV app with remote navigation, QR pairing and Spotify Connect |
 | `shared/desktop-ui/` | Shared Windows and TV screens |
-| `windows/` | Tauri Windows and Mac app in `app/src-tauri/` and desktop frontend in `src/` |
+| `desktop/` | Tauri Windows and Mac app in `app/src-tauri/` and desktop frontend in `src/` |
 | `shared/theme/` | React components and CSS imported by all three frontends as `@zplayer/theme` |
 | `shared/library/` | `@zplayer/library`: your library (liked songs and playlist songs), sync, likes, history, search and playback contract, plus React hooks |
 | `shared/spotify-auth/` | Rust crate for Spotify sign-in, token refresh, the API proxy and scopes |

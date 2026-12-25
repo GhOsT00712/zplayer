@@ -1,4 +1,5 @@
-# Builds the iPhone app and runs its tests on a Mac. Publishes nothing: the unsigned IPA is attached to
+# Builds the iPhone app on a Mac when a pull request changes it or the code it shares with Android. The
+# simulator job (tests and pictures) only runs when you start this workflow by hand. Publishes nothing: the unsigned IPA is attached to
 # the run, and has to be signed with your own Apple ID to install it (see ios/README.md).
 name: ios
 
@@ -54,8 +55,10 @@ jobs:
       - uses: actions/upload-artifact@v4
         with: { name: ZPLAYER-ios-unsigned, path: dist/*.ipa, if-no-files-found: error }
 
-  # The same app in the simulator: unit tests, then start it and take a picture
+  # The same app in the simulator: unit tests, then start it and take a picture. Slow, so only by hand:
+  # Actions > ios > Run workflow
   simulator:
+    if: github.event_name == 'workflow_dispatch'
     runs-on: macos-26-intel
     timeout-minutes: 75
     steps:

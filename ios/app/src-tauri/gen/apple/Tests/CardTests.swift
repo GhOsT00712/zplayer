@@ -16,7 +16,7 @@ final class CardTests: XCTestCase {
   }
 
   private func state(paused: Bool = false) throws -> PlayerCard.ContentState {
-    let long = String(repeating: "é", count: 60)
+    let long = cardText(String(repeating: "कि", count: 90))
     return PlayerCard.ContentState(title: long, artist: long, art: try XCTUnwrap(cardThumbnail(cover())), paused: paused,
       start: .now.addingTimeInterval(-80), end: .now.addingTimeInterval(120), progress: 0.4,
       nextTitle: long, nextArtist: long, accent: "#ff0097")
@@ -24,6 +24,14 @@ final class CardTests: XCTestCase {
 
   func testFitsInFourKilobytes() throws {
     XCTAssertLessThan(try JSONEncoder().encode(state()).count, 4096)
+  }
+
+  func testCutsLongNamesByTheirSize() {
+    XCTAssertEqual(cardText("Paper Lanterns"), "Paper Lanterns")
+    for long in [String(repeating: "a", count: 300), String(repeating: "कि", count: 90), String(repeating: "👨‍👩‍👧", count: 40)] {
+      XCTAssertLessThanOrEqual(cardText(long).utf8.count, 120)
+      XCTAssertTrue(cardText(long).hasSuffix("…"))
+    }
   }
 
   func testShowsTheNextSongOnceThisOneIsOver() throws {

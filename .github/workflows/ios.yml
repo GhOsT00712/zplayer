@@ -48,7 +48,7 @@ jobs:
           plutil -p "$app/Info.plist"
           test -d "$app/PlugIns/ZPlayerWidget.appex"
           test -f "$app/Frameworks/SpotifyiOS.framework/SpotifyiOS"
-          for key in NSSupportsLiveActivities NSCameraUsageDescription NSLocalNetworkUsageDescription LSApplicationQueriesSchemes CFBundleURLTypes; do
+          for key in NSSupportsLiveActivities UIBackgroundModes NSCameraUsageDescription NSLocalNetworkUsageDescription LSApplicationQueriesSchemes CFBundleURLTypes; do
             plutil -extract "$key" xml1 -o - "$app/Info.plist" > /dev/null || { echo "missing $key"; exit 1; }
           done
       - uses: actions/upload-artifact@v4

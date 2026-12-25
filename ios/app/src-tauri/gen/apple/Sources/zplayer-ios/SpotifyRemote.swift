@@ -22,6 +22,9 @@ final class SpotifyRemote: NSObject, SPTAppRemoteDelegate, SPTAppRemotePlayerSta
   private var waking = false
   /// Counts plays, so a long list being queued stops when something else is played.
   private var selection = 0
+  private var paused = true
+  private var connectedAt = Date.distantPast
+  var connected: Bool { remote?.isConnected == true }
 
   private override init() {
     super.init()
@@ -56,12 +59,26 @@ final class SpotifyRemote: NSObject, SPTAppRemoteDelegate, SPTAppRemotePlayerSta
     waking = false
     remote?.disconnect()
     remote = nil
+    StayAwake.shared.stop()
     LockCard.shared.end()
   }
 
-  /// Spotify asks apps to let go when they leave the screen. The page reconnects when it's back.
+  /// Spotify asks apps to let go when they leave the screen, and the page reconnects when it's back.
+  /// While the lock screen card is up the connection stays, because the card follows it.
   @objc private func leaving() {
-    if !waking { remote?.disconnect() }
+    if !waking && !StayAwake.shared.running { remote?.disconnect() }
+  }
+
+  /// A lock screen button, when there's a connection. False when there isn't.
+  func press(_ action: String) -> Bool {
+    guard connected else { return false }
+    switch action {
+    case "toggle": if paused { resume() } else { pause() }
+    case "next": next()
+    case "previous": previous()
+    default: refresh()
+    }
+    return true
   }
 
   /// Spotify's answer after `authorizeAndPlayURI`.
@@ -88,6 +105,7 @@ final class SpotifyRemote: NSObject, SPTAppRemoteDelegate, SPTAppRemotePlayerSta
   nonisolated func appRemoteDidEstablishConnection(_ appRemote: SPTAppRemote) {
     MainActor.assumeIsolated {
       connecting = false
+      connectedAt = Date()
       appRemote.playerAPI?.delegate = self
       appRemote.playerAPI?.subscribe(toPlayerState: nil)
       Bridge.shared.emit(["type": "connected"])
@@ -103,6 +121,7 @@ final class SpotifyRemote: NSObject, SPTAppRemoteDelegate, SPTAppRemotePlayerSta
   nonisolated func appRemote(_ appRemote: SPTAppRemote, didFailConnectionAttemptWithError error: Error?) {
     MainActor.assumeIsolated {
       connecting = false
+      StayAwake.shared.stop()
       // the usual case: Spotify isn't playing, so iOS has suspended it
       Bridge.shared.emit(["type": "asleep"])
       guard !waking, let wake = waiting?.wake else { waiting = nil; waking = false; return }
@@ -122,6 +141,8 @@ final class SpotifyRemote: NSObject, SPTAppRemoteDelegate, SPTAppRemotePlayerSta
     MainActor.assumeIsolated {
       connecting = false
       Bridge.shared.emit(["type": "asleep"])
+      // dropped in the middle of a song: try once more, for the lock screen card
+      if StayAwake.shared.running, !paused, Date().timeIntervalSince(connectedAt) > 10 { attempt() } else { StayAwake.shared.stop() }
     }
   }
 
@@ -212,6 +233,7 @@ final class SpotifyRemote: NSObject, SPTAppRemoteDelegate, SPTAppRemotePlayerSta
 
   private func show(_ state: SPTAppRemotePlayerState) {
     let track = state.track
+    paused = state.isPaused
     Bridge.shared.emit([
       "type": "state", "paused": state.isPaused, "positionMs": state.playbackPosition,
       "at": Int(Date().timeIntervalSince1970 * 1000),

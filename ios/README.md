@@ -11,7 +11,7 @@ You need an iPhone with iOS 17 or newer, Spotify Premium, and the Spotify app in
 | Android | iPhone | Why |
 | --- | --- | --- |
 | The album wall covers the lock screen | A card on the lock screen and in the Dynamic Island, with the art, song and buttons. The full album wall opens from now playing | iOS lets no app draw over its lock screen |
-| Shows every song change while locked | The card moves on to the next song once, then waits until you tap one of its buttons or open ZPLAYER | iOS suspends apps in the background, and only Apple's push service, which needs a paid developer account, can update a card then |
+| Keeps the wall up to date however long the music was paused | The card follows every song while music plays. After a longer pause it waits until you open ZPLAYER | iOS suspends apps in the background. While music plays, ZPLAYER plays silence to keep running, which uses a little battery |
 | Starts music without leaving ZPLAYER | If Spotify isn't already playing, it opens for a moment and comes back | iOS suspends the Spotify app when it's silent, and opening it is the only way to wake it |
 | Closing ZPLAYER from recent apps pauses the music | The music keeps playing | iOS doesn't tell a suspended app that it was closed |
 

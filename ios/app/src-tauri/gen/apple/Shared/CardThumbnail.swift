@@ -2,6 +2,15 @@ import Foundation
 import ImageIO
 import UniformTypeIdentifiers
 
+/// Cuts long names to 120 bytes. Bytes, not letters: Hindi or Japanese takes three or more for each,
+/// and iOS drops the whole card when it's over 4 KB.
+func cardText(_ text: String) -> String {
+  if text.utf8.count <= 120 { return text }
+  var short = text
+  while short.utf8.count > 117 { short.removeLast() }
+  return short + "…"
+}
+
 /// Shrinks album art to the sharpest HEIC that leaves room for the text within the card's 4 KB.
 func cardThumbnail(_ data: Data, limit: Int = 1900) -> Data? {
   guard let source = CGImageSourceCreateWithData(data as CFData, nil) else { return nil }

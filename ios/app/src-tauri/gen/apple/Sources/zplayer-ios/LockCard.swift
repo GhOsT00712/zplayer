@@ -76,6 +76,12 @@ final class LockCard {
 
   /// A button on the card, usually with ZPLAYER in the background.
   func press(_ action: String) async {
+    if SpotifyRemote.shared.press(action) {
+      // the new state arrives through `show`; give it time to, in case iOS suspends ZPLAYER after this
+      try? await Task.sleep(for: .milliseconds(700))
+      await update?.value
+      return
+    }
     let answer: String? = await withCheckedContinuation { waiting in
       let box = Unmanaged.passRetained(Box(waiting))
       zp_card_action(action, box.toOpaque()) { context, text in
@@ -113,18 +119,24 @@ final class LockCard {
       title: short(song.title) ?? "", artist: short(song.artist) ?? "", art: picture, paused: paused, start: start, end: end,
       progress: (song.positionMs ?? 0) / max(1, song.durationMs ?? 0),
       nextTitle: short(nextTitle), nextArtist: short(nextArtist), accent: accent)
-    // when the song is over the card goes "stale", which is when it shows the next one
-    let content = ActivityContent(state: state, staleDate: paused ? nil : end)
+    if card != nil && !paused && SpotifyRemote.shared.connected { StayAwake.shared.start() }
+    // When the song is over the card goes "stale", which is when it shows the next one. While ZPLAYER
+    // stays awake it hears about the next song itself, so that's only for when iOS stops it after all.
+    let content = ActivityContent(state: state, staleDate: paused ? nil : end.addingTimeInterval(StayAwake.shared.running ? 8 : 0))
     if let card { await card.update(content); return }
     guard ActivityAuthorizationInfo().areActivitiesEnabled,
           let started = try? Activity.request(attributes: PlayerCard(), content: content, pushType: nil) else { return }
+    if SpotifyRemote.shared.connected { StayAwake.shared.start() }
     Task {
-      for await state in started.activityStateUpdates where state == .dismissed { self.dismissed = true }
+      for await state in started.activityStateUpdates where state == .dismissed {
+        self.dismissed = true
+        StayAwake.shared.stop()
+      }
     }
   }
 
   private func short(_ text: String?) -> String? {
-    text.map { $0.count > 60 ? $0.prefix(59) + "…" : $0 }
+    text.map(cardText)
   }
 
   private func thumbnail(_ address: String?) async -> Data? {

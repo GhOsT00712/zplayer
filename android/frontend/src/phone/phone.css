@@ -161,9 +161,9 @@ button, [role="button"], a, img, svg { -webkit-user-select: none; user-select: n
 .qp-tile-caption { opacity: 1; padding: 12px 6px 4px; font-size: 12px; }
 
 /* ---------- portrait now playing (PhoneNowPlaying.tsx) ----------
-   Owner's layout (18 Nov 2026): the artist in bold caps, the album in light caps under it, the art,
-   the seek bar along the art's bottom edge with bold times under it, then the song title and the
-   controls. The background is the album art, heavily blurred. "up next" slides in from the right. */
+   Owner's layout (18 Nov 2026, title moved above the art 25 Dec 2026): the artist in bold caps, the
+   album in light caps and the song title under it, the art, the seek bar along the art's bottom edge
+   with bold times under it, then the controls. The background is the album art, heavily blurred. "up next" slides in from the right. */
 .pnow {
   --art: min(58vw, 280px, max(200px, 100dvh - 560px));   /* the buttons beside the art are this tall anyway, so it never needs to be smaller */
   position: fixed;
@@ -210,12 +210,14 @@ button.pn-artist:active { color: var(--accent-text); }
 .pn-art-row { flex: none; display: flex; align-items: center; gap: 14px; margin-top: 30px; }   /* a column of buttons sits right of the art, centred on it, like the Zune HD */
 .pn-art { flex: none; display: block; width: var(--art); aspect-ratio: 1; padding: 0; }
 .pn-side { display: flex; flex-direction: column; align-self: center; gap: 8px; }   /* shuffle, repeat, like, devices, up next */
+/* iPhone has a sixth button, the album wall: one column would be taller than the art and push the seek bar off it */
+@media (orientation: portrait) { .is-ios .pn-side { display: grid; grid-template-columns: auto auto; } }
 .pn-side .round:not(.is-active) { color: color-mix(in srgb, var(--text) 85%, transparent); }
 .pn-art img { display: block; width: 100%; height: 100%; }
 .pn-art, .pn-seek, .pn-controls { animation: row-in var(--t-enter) var(--ease-enter) backwards; }
 .pn-art { animation-delay: var(--stagger); }
 .pn-seek { animation-delay: calc(var(--stagger) * 2); }
-.pn-controls { animation-delay: calc(var(--stagger) * 4); }
+.pn-controls { animation-delay: calc(var(--stagger) * 3); }
 .pn-art:active img { transform: scale(.985); }
 .pn-seek { flex: none; width: var(--art); }
 .pn-seek .seek { display: block; width: 100%; height: 48px; margin: -23px 0 -12px; } /* the 3 px track runs along the art's bottom edge */
@@ -224,21 +226,19 @@ button.pn-artist:active { color: var(--accent-text); }
 
 .pn-title {
   display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
-  margin: 26px 0 -.25em;
+  margin: 12px 0 -.25em;
   font: var(--w-light) clamp(28px, 8vw, 34px)/1.3 var(--font);   /* room for descenders (g, y): the two-line clamp hides overflow */
   padding-bottom: .25em;
   letter-spacing: -.02em;
-  animation: row-in var(--t-enter) var(--ease-enter) backwards;
-  animation-delay: calc(var(--stagger) * 3);
 }
-.pn-controls { margin-top: 56px; display: flex; flex-direction: column; gap: 30px; }   /* roomy: the bottom row of buttons moved up beside the art */
+.pn-controls { margin-top: 44px; display: flex; flex-direction: column; gap: 30px; }   /* roomy: the bottom row of buttons moved up beside the art */
 .pn-transport { display: flex; align-items: center; justify-content: center; gap: 28px; }
 
 /* short phones: tighter gaps, so the artist clears the back button */
 @media (max-height: 820px) {
   .pn-main { padding-bottom: calc(16px + var(--inset-bottom)); }
   .pn-art-row { margin-top: 14px; }
-  .pn-title { margin-top: 12px; }
+  .pn-title { margin-top: 6px; }
   .pn-controls { margin-top: 20px; }
 }
 @media (max-height: 680px) and (orientation: portrait) {
@@ -251,7 +251,7 @@ button.pn-artist:active { color: var(--accent-text); }
 @media (orientation: landscape) and (max-height: 600px) {
   .pnow { --art: clamp(160px, 100dvh - 120px, 42vw); }
   .pn-main {
-    display: grid; grid-template-columns: auto minmax(0, 1fr); grid-template-rows: 1fr auto auto auto 1fr; column-gap: 32px;
+    display: grid; grid-template-columns: auto minmax(0, 1fr); grid-template-rows: 1fr auto auto 1fr; column-gap: 32px;
     padding: 24px var(--gutter) calc(16px + var(--inset-bottom)) calc(var(--gutter) + 64px);   /* clear of the back button */
   }
   .pn-art-row { grid-area: 1 / 1 / -1 / 2; align-self: center; margin: 0; }
@@ -259,9 +259,9 @@ button.pn-artist:active { color: var(--accent-text); }
   .pn-artist { font-size: 26px; }
   .pn-artist > span { -webkit-line-clamp: 1; }
   .pn-album { font-size: 20px; -webkit-line-clamp: 1; }
-  .pn-title { grid-area: 2 / 2; margin-top: 4px; font-size: 26px; -webkit-line-clamp: 1; }
-  .pn-seek { grid-area: 3 / 2; width: 100%; margin-top: 20px; }
-  .pn-controls { grid-area: 4 / 2; margin-top: 12px; }
+  .pn-title { margin-top: 4px; font-size: 26px; -webkit-line-clamp: 1; }
+  .pn-seek { grid-area: 2 / 2; width: 100%; margin-top: 20px; }
+  .pn-controls { grid-area: 3 / 2; margin-top: 12px; }
 }
 
 /* up next: a panel that slides in from the right (swipe left on now playing, or the queue button) */

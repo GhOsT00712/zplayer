@@ -93,7 +93,7 @@ struct Art: View {
   let song: Shown
 
   var body: some View {
-    if let data = song.art, let image = UIImage(data: data) {
+    if let data = song.art, let image = UIImage(data: data, scale: 3) {
       Image(uiImage: image).resizable().interpolation(.high).aspectRatio(1, contentMode: .fit)
     } else {
       Rectangle().fill(song.accent).overlay(Image(systemName: "music.note").foregroundStyle(.white))

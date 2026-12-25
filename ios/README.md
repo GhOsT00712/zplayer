@@ -22,18 +22,22 @@ steps 4 and 5 again to renew, and your sign-in and settings stay. Xcode remember
 
 1. Install [Xcode](https://apps.apple.com/app/xcode/id497799835) and open it once. In
    **Xcode > Settings > Accounts**, add your Apple ID.
-2. Install [Node.js](https://nodejs.org/) 22.12 or newer, [Rust](https://rustup.rs/) and
-   [Homebrew](https://brew.sh/), then in Terminal:
+2. Install [Node.js](https://nodejs.org/) 22.12 or newer and [Homebrew](https://brew.sh/). Install Rust
+   with [rustup](https://rustup.rs/), not Homebrew, because the build adds the iPhone target through it.
+   Then open a new Terminal window, so it finds Rust, and run:
 
    ```sh
-   brew install xcodegen
+   brew install xcodegen libimobiledevice cocoapods
    git clone https://github.com/GhOsT00712/zplayer && cd zplayer
    npm ci
    ```
 
+   Tauri stops if CocoaPods is missing, though this app doesn't use it. If step 4 stops on a missing
+   tool, install the tool and run step 4 again; it picks up where it left off.
+
 3. Connect the iPhone with a cable, tap **Trust**, and turn on **Settings > Privacy & Security >
    Developer Mode** on it.
-4. Run `npm run xcode --workspace zplayer-ios-app` and leave Terminal open. In the Xcode window, choose
+4. Quit Xcode, run `npm run xcode --workspace zplayer-ios-app` and leave Terminal open. In the Xcode window, choose
    the project at the top left, then for each of the targets **zplayer-ios_iOS** and **ZPlayerWidget**
    open **Signing & Capabilities** and pick your name under **Team**. If Xcode says a bundle identifier
    isn't available, add something of your own to the end of both, keeping `.widget` last on the second

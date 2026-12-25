@@ -93,7 +93,9 @@ struct Art: View {
   let song: Shown
 
   var body: some View {
-    if let data = song.art, let image = UIImage(data: data, scale: 3) {
+    // decoded here, because iOS draws the card in another process and shows nothing if that fails there;
+    // and at the screen's scale, because it also leaves out pictures larger than the card
+    if let data = song.art, let image = UIImage(data: data, scale: 3)?.preparingForDisplay() {
       Image(uiImage: image).resizable().interpolation(.high).aspectRatio(1, contentMode: .fit)
     } else {
       Rectangle().fill(song.accent).overlay(Image(systemName: "music.note").foregroundStyle(.white))

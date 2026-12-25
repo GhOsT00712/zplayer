@@ -17,13 +17,23 @@ final class CardTests: XCTestCase {
 
   private func state(paused: Bool = false) throws -> PlayerCard.ContentState {
     let long = cardText(String(repeating: "कि", count: 90))
-    return PlayerCard.ContentState(title: long, artist: long, art: try XCTUnwrap(cardThumbnail(cover())), paused: paused,
+    var state = PlayerCard.ContentState(title: long, artist: long, art: nil, paused: paused,
       start: .now.addingTimeInterval(-80), end: .now.addingTimeInterval(120), progress: 0.4,
       nextTitle: long, nextArtist: long, accent: "#ff0097")
+    state.art = try XCTUnwrap(cardThumbnail(cover(), limit: state.roomForArt))
+    return state
   }
 
   func testFitsInFourKilobytes() throws {
     XCTAssertLessThan(try JSONEncoder().encode(state()).count, 4096)
+  }
+
+  func testArtIsAPictureTheCardCanDraw() throws {
+    let art = try XCTUnwrap(state().art)
+    XCTAssertEqual([UInt8](art.prefix(2)), [0xff, 0xd8], "JPEG")
+    let picture = try XCTUnwrap(UIImage(data: art, scale: 3)?.preparingForDisplay())
+    print("card art: \(art.count) bytes, \(Int(picture.size.width * 3)) px")
+    XCTAssertGreaterThanOrEqual(picture.size.width * 3, 48)
   }
 
   func testCutsLongNamesByTheirSize() {

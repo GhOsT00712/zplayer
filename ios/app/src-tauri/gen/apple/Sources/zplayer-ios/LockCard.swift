@@ -26,7 +26,7 @@ struct Song: Decodable {
 final class LockCard {
   static let shared = LockCard()
 
-  private var art: (url: String, data: Data)?
+  private var art: (url: String, original: Data, limit: Int, small: Data?)?
   private var nextTitle: String?
   private var nextArtist: String?
   private var accent = UserDefaults.standard.string(forKey: "card-accent") ?? "#ff0097"
@@ -111,14 +111,14 @@ final class LockCard {
   private func push(_ song: Song) async {
     let paused = song.paused ?? true
     if card == nil && (paused || dismissed) { return }
-    let picture = await thumbnail(song.image)
-    if Task.isCancelled { return }
     let start = song.at.addingTimeInterval(-(song.positionMs ?? 0) / 1000)
     let end = start.addingTimeInterval(max(1, (song.durationMs ?? 0) / 1000))
-    let state = PlayerCard.ContentState(
-      title: short(song.title) ?? "", artist: short(song.artist) ?? "", art: picture, paused: paused, start: start, end: end,
+    var state = PlayerCard.ContentState(
+      title: short(song.title) ?? "", artist: short(song.artist) ?? "", art: nil, paused: paused, start: start, end: end,
       progress: (song.positionMs ?? 0) / max(1, song.durationMs ?? 0),
       nextTitle: short(nextTitle), nextArtist: short(nextArtist), accent: accent)
+    state.art = await thumbnail(song.image, limit: state.roomForArt)
+    if Task.isCancelled { return }
     if card != nil && !paused && SpotifyRemote.shared.connected { StayAwake.shared.start() }
     // When the song is over the card goes "stale", which is when it shows the next one. While ZPLAYER
     // stays awake it hears about the next song itself, so that's only for when iOS stops it after all.
@@ -139,11 +139,16 @@ final class LockCard {
     text.map(cardText)
   }
 
-  private func thumbnail(_ address: String?) async -> Data? {
+  private func thumbnail(_ address: String?, limit: Int) async -> Data? {
     guard let address, let url = URL(string: address), url.scheme == "https" else { return nil }
-    if let art, art.url == address { return art.data }
-    guard let (data, _) = try? await URLSession.shared.data(from: url), let small = cardThumbnail(data) else { return nil }
-    art = (address, small)
+    if art?.url != address {
+      guard let (data, _) = try? await URLSession.shared.data(from: url) else { return nil }
+      art = (address, data, 0, nil)
+    }
+    guard let known = art, known.url == address else { return nil }
+    if known.limit == limit { return known.small }
+    let small = cardThumbnail(known.original, limit: limit)
+    art = (address, known.original, limit, small)
     return small
   }
 }

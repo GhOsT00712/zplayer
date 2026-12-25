@@ -3,7 +3,7 @@ import AppIntents
 import Foundation
 
 /// What the lock screen card shows. iOS limits all of it to 4 KB, the picture included, which is why
-/// the art travels as a tiny HEIC (see CardThumbnail.swift) and long titles are cut.
+/// the art travels as a tiny JPEG (see CardThumbnail.swift) and long titles are cut.
 struct PlayerCard: ActivityAttributes {
   struct ContentState: Codable, Hashable {
     var title: String
@@ -21,6 +21,15 @@ struct PlayerCard: ActivityAttributes {
     var nextArtist: String?
     /// The accent chosen in settings, as #rrggbb.
     var accent: String
+
+    /// How many bytes of art still fit. Art is sent as base64, 4 bytes for every 3 and a few more for
+    /// escapes, and 100 bytes are kept free.
+    var roomForArt: Int {
+      var bare = self
+      bare.art = nil
+      let used = (try? JSONEncoder().encode(bare).count) ?? 1000
+      return max(0, (4096 - 100 - used) * 72 / 100)
+    }
   }
 }
 

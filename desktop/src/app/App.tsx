@@ -271,7 +271,7 @@ export function App({ engine, environment }: { engine: SdkEngine & PlaybackEngin
         return <Route key={entry.key} visible={top}>{page(entry.route, ctx)}</Route>;
       })}
     </Shell>
-    {nowOpen && track && <NowPlaying track={track} controls={controls} onClose={() => setNowOpen(false)}
+    {nowOpen && track && <NowPlaying poster track={track} controls={controls} onClose={() => setNowOpen(false)}
       onArtist={artist ? () => { setNowOpen(false); open({ kind: 'artist', id: artist.id, name: artist.name }); } : undefined}
       onFullscreen={() => setFullOpen(true)} />}
     {fullOpen && track && <Mosaic track={track} covers={covers.length ? covers : [artOf(song?.album.artwork)]}

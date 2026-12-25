@@ -1,6 +1,6 @@
 import { useRef, type CSSProperties, type PointerEvent } from 'react';
 import {
-  Backdrop, BackButton, HeartIcon, NextIcon, PauseIcon, PlayIcon, PreviousIcon, QueueIcon, RepeatIcon, RoundButton,
+  Backdrop, BackButton, Drift, HeartIcon, NextIcon, PauseIcon, PlayIcon, PreviousIcon, QueueIcon, RepeatIcon, RoundButton,
   ShuffleIcon, formatTime, useLayer, type PlayerControls, type TrackInfo, type UpNextItem,
 } from '@zplayer/theme';
 import { DevicesIcon, WallIcon } from './icons';
@@ -28,8 +28,8 @@ function useSwipe(onSwipe: (direction: -1 | 1) => void) {
 }
 
 /**
- * Portrait now playing, laid out as the owner asked (18 Nov 2026, title moved above the art 25 Dec
- * 2026): artist in bold caps, album in light caps, the song title, the art (about 58% of the width),
+ * Portrait now playing, laid out as the owner asked (25 Dec 2026), the same on Windows and Mac: artist
+ * in bold caps, one line that drifts when it's too long, the song title, the art (about 58% of the width),
  * the seek bar along its bottom edge with the times under it, then the controls, all sitting low on the screen. The album art, blurred, fills the background. "up next" is a panel that
  * slides in from the right: swipe left, or the queue button. Back closes it first.
  */
@@ -62,9 +62,8 @@ export function PhoneNowPlaying({ track, controls, queue, queueOpen, onQueue, on
     <div className="pn-main" inert={queueOpen} {...swipeMain}>
       <header className="pn-head" key={track.title}>
         {onArtist
-          ? <button type="button" className="pn-artist" onClick={onArtist}><span>{track.artist}</span></button>
-          : <p className="pn-artist"><span>{track.artist}</span></p>}
-        <p className="pn-album">{track.album}</p>
+          ? <button type="button" className="pn-artist" onClick={onArtist}><Drift text={track.artist} /></button>
+          : <p className="pn-artist"><Drift text={track.artist} /></p>}
         <h1 className="pn-title">{track.title}</h1>
       </header>
 

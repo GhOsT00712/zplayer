@@ -162,6 +162,23 @@ button.now-artist { text-align: left; transition: color var(--t-fast); }
 /* sources that can't list the queue: one column, controls span the width */
 .now.no-queue .now-body { grid-template-columns: minmax(0, 1fr); }
 .now.no-queue .now-main { max-width: 980px; }
+
+/* the poster (Windows and Mac), like now playing on the phones: artist, song title, then the cover */
+.now.is-poster .now-track { flex-direction: column; align-items: stretch; gap: 0; }
+.now.is-poster .now-artist {
+  width: 100%; margin: 0; padding: 0; text-align: left;
+  font: 700 var(--fs-poster-artist)/1.1 var(--font); letter-spacing: -.02em; text-transform: uppercase;
+}
+.now.is-poster .now-title { margin-top: 6px; font-size: var(--fs-poster-title); }
+.now.is-poster .now-art { width: clamp(120px, 100vh - 430px, 460px); margin-top: var(--s3); }
+
+/* one line that drifts to its end and back when it doesn't fit (Drift in Player.tsx) */
+.drift { display: block; overflow: hidden; white-space: nowrap; }
+.drift > span { display: inline-block; vertical-align: top; }
+.drift.is-long { -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - 28px), transparent); mask-image: linear-gradient(90deg, #000 calc(100% - 28px), transparent); }
+.drift.is-long > span { animation: drift var(--drift-t) ease-in-out infinite alternate; }
+@keyframes drift { 0%, 15% { transform: none; } 85%, 100% { transform: translateX(calc(-1 * var(--drift))); } }
+
 /* read-only progress when the source can't seek */
 .seek:disabled { cursor: default; }
 .seek:disabled::-webkit-slider-thumb { opacity: 0 !important; }

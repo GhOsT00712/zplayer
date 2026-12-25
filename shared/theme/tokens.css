@@ -29,6 +29,8 @@
   --fs-page: clamp(96px, min(16vw, 22vh), 240px); /* the heading of a menu section */
   --fs-pivot: clamp(40px, 4.8vw, 68px);
   --fs-now-title: clamp(36px, 4.2vw, 60px);
+  --fs-poster-artist: clamp(32px, 3.4vw, 48px); /* now playing on Windows and Mac: the artist, and the song title under it */
+  --fs-poster-title: clamp(28px, 2.8vw, 40px);
   --fs-row-lg: 34px;
   --fs-row: 24px;
   --fs-body: 15px;

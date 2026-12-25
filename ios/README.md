@@ -45,8 +45,8 @@ steps 4 and 5 again to renew, and your sign-in and settings stay. Xcode remember
 5. Choose your iPhone at the top of the window and press the Run button. The first time, the iPhone asks
    you to trust yourself under **Settings > General > VPN & Device Management**.
 
-After pulling a newer version, run `npm ci` and `npm run project --workspace zplayer-ios-app` before step 4,
-and pick your team again.
+After pulling a newer version, run `npm ci` and do step 4 again. It sets the Xcode project up again when
+the update needs that, and then you have to pick your team again.
 
 Then follow the steps on ZPLAYER's sign-in screen. You can use the Client ID you already have for
 Windows or Android: in that app on the

@@ -53,6 +53,9 @@ Windows or Android: in that app on the
 [Spotify dashboard](https://developer.spotify.com/dashboard), add the redirect URI
 `io.zplayer.ios://callback`, tick **iOS**, and add the bundle ID the sign-in screen shows.
 
+If the lock screen card shows grey blocks instead of the song, turn on **Settings > Face ID & Passcode >
+Allow Access When Locked > Live Activities** on the iPhone.
+
 The `ios` workflow also attaches an unsigned IPA to each run, for tools that sign with your own Apple ID.
 
 ## How it's built

@@ -5,7 +5,7 @@ import type { MotionPref, ThemePref } from '../platform/usePrefs';
 import type { Accent } from '@zplayer/theme';
 
 export const screens = [
-  'home', 'music', 'music-history', 'music-albums', 'music-artists', 'music-playlists', 'search', 'artist', 'album', 'playlist',
+  'home', 'music', 'music-history', 'music-albums', 'music-artists', 'music-playlists', 'search', 'new-music', 'artist', 'album', 'playlist',
   'playlist-not-yours', 'now', 'up-next', 'lock', 'devices', 'settings', 'diagnostics', 'signed-out', 'no-spotify-app',
 ] as const;
 export type Screen = typeof screens[number];

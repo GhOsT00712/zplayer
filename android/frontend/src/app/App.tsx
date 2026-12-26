@@ -20,6 +20,7 @@ import { DevicesPage } from './screens/DevicesPage';
 import { DiagnosticsPage } from './screens/DiagnosticsPage';
 import { HomePage } from './screens/HomePage';
 import { MusicHub } from './screens/MusicHub';
+import { NewMusicHub } from './screens/NewMusicHub';
 import { PlaylistPage } from './screens/PlaylistPage';
 import { SearchHub } from './screens/SearchHub';
 import { SettingsPage } from './screens/SettingsPage';
@@ -50,6 +51,7 @@ const routeFor: Partial<Record<Screen, RouteName>> = {
   'music-artists': { kind: 'music', pivot: PIVOT.artists },
   'music-playlists': { kind: 'music', pivot: PIVOT.playlists },
   search: { kind: 'search' },
+  'new-music': { kind: 'new-music' },
   artist: { kind: 'artist', id: artists[0]!.id, name: artists[0]!.name },
   album: { kind: 'album', id: albums[0]!.id, name: albums[0]!.title, artwork: albums[0]!.art },
   playlist: { kind: 'playlist', id: mockPlaylists[0]!.id, title: mockPlaylists[0]!.title },
@@ -318,6 +320,7 @@ export function App({ runtime }: { runtime: Runtime }) {
       case 'home': return <HomePage ctx={ctx} />;
       case 'music': return <MusicHub ctx={ctx} pivot={route.pivot} />;
       case 'search': return <SearchHub ctx={ctx} />;
+      case 'new-music': return <NewMusicHub ctx={ctx} />;
       case 'devices': return <DevicesPage ctx={ctx} />;
       case 'settings': return <SettingsPage ctx={ctx} />;
       case 'diagnostics': return <DiagnosticsPage ctx={ctx} />;

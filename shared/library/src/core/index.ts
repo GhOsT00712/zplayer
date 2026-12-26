@@ -3,6 +3,7 @@ export * from './transport';
 export * from './store/db';
 export { createLibrary, type Library, type LibraryOptions } from './library';
 export { PAGE_SIZE } from './library/queries';
+export { homeReleases } from './library/newMusic';
 export { fetchAccount, missingScopes, REQUIRED_SCOPES, TOP_SCOPE } from './spotify/me';
 export { SEARCH_PAGE } from './spotify/search';
 export * from './spotify/player';

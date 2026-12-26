@@ -77,6 +77,22 @@ export interface HistoryEntry {
   song: Song;
 }
 
+/** A recent release by one of the user's artists. */
+export interface NewRelease {
+  album: AlbumSummary;
+  /** The day it counts from, YYYY-MM-DD. */
+  day: string;
+  /** Which of the user's artists it was found under. */
+  artistId: string;
+}
+
+/**
+ * checking: nothing to show yet. ready: checked (the list may be empty). no-artists: the library is
+ * empty. limited: Spotify asked us to wait. failed: Spotify couldn't be reached.
+ */
+export type NewMusicStatus = 'checking' | 'ready' | 'no-artists' | 'limited' | 'failed';
+export interface NewMusic { status: NewMusicStatus; releases: NewRelease[] }
+
 export interface Device {
   id: string | null;
   name: string;

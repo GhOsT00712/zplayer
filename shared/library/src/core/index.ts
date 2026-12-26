@@ -14,5 +14,7 @@ export { shouldSyncOnForeground } from './sync/syncLibrary';
 export * from './paging';
 export { idleState, type PlaybackEngine, type PlaybackState } from './playback/engine';
 export { createHoldOff, type RequestKind } from './playback/holdOff';
+export { createPlayingReader, sameSong, type PlayingReader } from './playback/playingReader';
+export { createUpNext, notInSource, type UpNextState } from './playback/upNext';
 export { createConnectEngine } from './playback/connectEngine';
 export * from './setup';

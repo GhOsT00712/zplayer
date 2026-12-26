@@ -1,5 +1,6 @@
 /** Spotify Connect over the Web API: devices, transfer, play, seek, shuffle, repeat, volume. */
 import type { Device, Song } from '../model';
+import type { PlayingReader } from '../playback/playingReader';
 import type { Transport } from '../transport';
 import { isSong, mapSong, type RawTrack } from './mappers';
 
@@ -93,13 +94,12 @@ export const setVolumeLevel = (t: Transport, percent: number, deviceId?: string 
 
 /**
  * The song playing and those after it, when `contextUri` is what is playing; undefined when it is not. The only
- * way to see songs of a playlist Spotify won't list. Spotify gives about 20 at a time, and repeats short lists.
+ * way to see songs of a playlist Spotify won't list. Spotify gives about 20 at a time.
  */
-export async function fetchComingUp(transport: Transport, contextUri: string): Promise<Song[] | undefined> {
-  const player = await transport.call<{ context?: { uri?: string } | null } | null>('/me/player');
-  if (player?.context?.uri !== contextUri) return undefined;
-  const now = await transport.call<{ currently_playing?: RawTrack | null; queue?: (RawTrack | null)[] } | null>('/me/player/queue');
-  return addComingUp([], [now?.currently_playing, ...(now?.queue ?? [])].filter(isSong).map((track) => mapSong(track)));
+export async function fetchComingUp(reader: PlayingReader, contextUri: string): Promise<Song[] | undefined> {
+  if (await reader.source() !== contextUri) return undefined;
+  const { song, next } = await reader.queue();
+  return song ? [song, ...next] : next;
 }
 
 /** Adds the songs not listed yet at the end. The others stay where they are, so rows don't move under a finger. */

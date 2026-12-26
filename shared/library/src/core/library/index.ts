@@ -1,4 +1,4 @@
-import type { Song } from '../model';
+import type { PlaylistSummary, Song } from '../model';
 import { withBackoff, type Transport } from '../transport';
 import { createAccountGuard } from '../sync/accountGuard';
 import { refreshNewMusic, type NewMusicOptions } from '../sync/refreshNewMusic';
@@ -7,7 +7,8 @@ import { newMusicView } from './newMusic';
 import { fetchArtistReleases, fetchSongArtist } from '../spotify/artists';
 import { addPlaylist, refreshSpotifyPlaylists, removePlaylist, spotifyPlaylists } from './spotifyPlaylists';
 import { checkVersion, forgetSongs, keepSongs, keptSongs } from './playlistSongs';
-import { fetchPlaylistSongs } from '../spotify/playlists';
+import { createPlayingReader } from '../playback/playingReader';
+import { fetchPlaylist, fetchPlaylistSongs } from '../spotify/playlists';
 import { searchAll } from '../spotify/search';
 import { likedIds } from '../store/songs';
 import { allPlaylists } from '../store/playlists';
@@ -37,6 +38,8 @@ export async function createLibrary({ transport, db }: LibraryOptions) {
   const newMusicChanged = () => newMusicListeners.forEach((listener) => listener());
   let checking: Promise<void> = Promise.resolve();
   const guard = createAccountGuard();
+  /** Playlists looked up by id while this account is signed in. */
+  let named = new Map<string, PlaylistSummary>();
   /** A whole sync is worth waiting two minutes for, where a screen that is loading gives up after one. */
   const patient = withBackoff(transport, { retries: 1, minWaitSeconds: 61, maxWaitSeconds: 120 });
 
@@ -47,7 +50,7 @@ export async function createLibrary({ transport, db }: LibraryOptions) {
       return () => void listeners.delete(listener);
     },
     /** Runs a sign-in or sign-out so that what is under way for one account never ends up in another's library. */
-    changeAccount: <T>(task: () => Promise<T>) => guard.change(task),
+    changeAccount: <T>(task: () => Promise<T>) => guard.change(task).finally(() => { named = new Map(); }),
     sync: () => guard.job(patient, (mine) => syncLibrary({
       transport: mine, db: database, onProgress: changed, onWiped: () => { changed(); newMusicChanged(); },
     })),
@@ -76,6 +79,18 @@ export async function createLibrary({ transport, db }: LibraryOptions) {
     /** The playlist's version now. Forgets the songs remembered of an older one. */
     checkPlaylistVersion: (id: string) => guard.job(transport, (mine) => checkVersion(database, mine, id)),
     keepSongs: (id: string, version: string, songs: Song[]) => guard.job(transport, () => keepSongs(database, id, version, songs)),
+    /** What plays now and what is next, from Spotify. */
+    playing: createPlayingReader(transport),
+    /** A playlist by id, for its name: from what is saved, else asked for once. Undefined when Spotify doesn't give it. */
+    async playlistNamed(id: string): Promise<PlaylistSummary | undefined> {
+      const mine = named;
+      const { saved, fresh } = await spotifyPlaylists(database);
+      const known = mine.get(id) ?? [...await allPlaylists(database), ...saved, ...fresh].find((playlist) => playlist.id === id);
+      if (known) return known;
+      const found = await fetchPlaylist(transport, id).catch(() => undefined);
+      if (found) mine.set(id, found);
+      return found;
+    },
     likedIds: () => likedIds(database),
     album: (id: string) => albumPage(database, transport, id),
     /** Your songs by one artist; undefined when you have none. */

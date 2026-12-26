@@ -22,7 +22,7 @@ export interface ComingUp {
  * again at every new song. Remembered until the playlist changes. Pass undefined when there is nothing to look for.
  */
 export function useComingUp(id: string | undefined, playingId: string | undefined): ComingUp {
-  const { transport, library } = useLibraryContext();
+  const { library } = useLibraryContext();
   const [state, setState] = useState<{ id?: string; songs: Song[]; error?: unknown }>({ songs: [] });
   const [asked, setAsked] = useState(0);
   const [waiting, setWaiting] = useState(false);
@@ -52,7 +52,7 @@ export function useComingUp(id: string | undefined, playingId: string | undefine
     const delays = expecting.current ? [...AFTER_PLAY_MS] : [asked || playingId ? AFTER_PLAY_MS[0]! : 0];
     const settle = () => { expecting.current = false; setWaiting(false); };
     const lookNow = async () => {
-      const found = await fetchComingUp(transport, `spotify:playlist:${id}`);
+      const found = await fetchComingUp(library.playing, `spotify:playlist:${id}`);
       if (stopped || !found?.length) return false;
       const current = await version.current;
       const songs = current && await library.keepSongs(id, current, found).catch(() => undefined);
@@ -78,7 +78,7 @@ export function useComingUp(id: string | undefined, playingId: string | undefine
     };
     next();
     return () => { stopped = true; clearTimeout(timer); };
-  }, [transport, library, id, playingId, asked]);
+  }, [library, id, playingId, asked]);
 
   const look = useCallback(() => {
     expecting.current = true;

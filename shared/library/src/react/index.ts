@@ -12,3 +12,4 @@ export { useArtistReleases } from './useArtistReleases';
 export { usePlayback } from './usePlayback';
 export { useClipboardClientId, readClipboardClientId, copyText, type ClipboardReader } from './useClipboardClientId';
 export { useComingUp, type ComingUp } from './useComingUp';
+export { useUpNext } from './useUpNext';

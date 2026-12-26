@@ -82,10 +82,34 @@ describe('a playlist found in search', () => {
     expect(await library.artist('ar-Bob')).toBeUndefined();
   });
 
+  it('playing a found song adds it to history only; liking it adds that song alone, until it is unliked', async () => {
+    const library = await createLibrary({ transport: spotify, db: await openLibraryDb('found-played-liked') });
+    const tracks = [song('t1', 'Theirs', ['Bob', 'Amy']), song('t2', 'Theirs', ['Bob']), song('t3', 'Other', ['Cat'])];
+    spotify.publicPlaylists.set('theirs', tracks);
+    const [first] = (await library.playlistSongs('theirs')).items;
+    const sections = async () => ({
+      songs: (await library.songs()).items.map((s) => s.id), albums: (await library.albums()).items.map((a) => a.name),
+      artists: (await library.artists()).items.map((a) => a.name), playlists: await library.playlists(),
+    });
+    const nothing = { songs: [], albums: [], artists: [], playlists: [] };
+    await library.sync(); // the first sync settles whose library this is
+    await library.recordPlay(first!);
+    await library.sync();
+    expect((await library.history()).items.map((h) => h.song.id)).toEqual(['t1']);
+    expect(await sections()).toEqual(nothing);
+    await library.like(first!);
+    expect(await sections()).toEqual({ songs: ['t1'], albums: ['Theirs'], artists: ['Amy', 'Bob'], playlists: [] });
+    await library.unlike(first!);
+    expect(await sections()).toEqual(nothing);
+  });
+
   it('tells a refusal from a passing problem', () => {
     expect([403, 404].map((status) => playlistRefused({ status, message: '' }))).toEqual([true, true]);
     expect([429, 500, null].map((status) => playlistRefused({ status, message: '' }))).toEqual([false, false, false]);
     expect(playlistRefused(undefined)).toBe(false);
+    // your own playlist is never refused: a 404 means it is gone, which is an error like any other
+    expect(playlistRefused({ status: 404, message: '' }, { readable: true })).toBe(false);
+    expect(playlistRefused({ status: 404, message: '' }, { readable: false })).toBe(true);
   });
 });
 

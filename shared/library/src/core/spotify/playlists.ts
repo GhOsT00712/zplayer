@@ -15,8 +15,12 @@ export async function fetchPlaylists(transport: Transport, accountId: string, of
   };
 }
 
-/** Spotify will not list this playlist's songs (404 for its own editorial ones), as opposed to a passing problem. */
-export function playlistRefused(error: unknown): boolean {
+/**
+ * Spotify will not list this playlist's songs (404 for its own editorial ones), as opposed to a passing problem.
+ * A playlist the library knows as readable is never refused: a 404 there means it was deleted.
+ */
+export function playlistRefused(error: unknown, playlist: object = {}): boolean {
+  if ('readable' in playlist && playlist.readable === true) return false;
   const status = (error as Partial<Failure> | undefined)?.status;
   return status === 403 || status === 404;
 }

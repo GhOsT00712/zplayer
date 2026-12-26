@@ -15,9 +15,9 @@ export function PlaylistPage({ ctx, playlist }: { ctx: Ctx; playlist: PlaylistSu
     kicker={playlist.owner ? `playlist · by ${playlist.owner}` : 'playlist'} title={t(playlist.title)}
     meta={playlist.total ? `${playlist.total} ${playlist.total === 1 ? 'song' : 'songs'}` : undefined}
     actions={<ActionButton icon={<PlayIcon />} label="play" onClick={() => ctx.run(() => ctx.engine.playContext(playlist.uri))} />}>
-    {!list.items.length && playlistRefused(list.error)
+    {!list.items.length && playlistRefused(list.error, playlist)
       ? <Notice title="songs not listed">Spotify doesn't share the songs in this playlist with other apps. You can still play it from here.</Notice>
-      : <Infinite list={list} label="playlist songs" empty={playlist.total ? 'no songs to show in this playlist' : 'this playlist is empty'}>
+      : <Infinite list={list} label="playlist songs" empty={playlist.total === 0 ? 'this playlist is empty' : 'no songs to show in this playlist'}>
           {songs => <SongRows ctx={ctx} songs={songs} />}
         </Infinite>}
   </DetailPage>;

@@ -6,6 +6,29 @@
 A Spotify player in the style of the Zune HD, for Windows, Mac, iPhone, Android phones and Android TV.
 Built with Tauri v2 and React.
 
+<a href=".github/screenshots/zplayer.jpg"><img src=".github/screenshots/zplayer.jpg" width="100%" alt="ZPLAYER on a Mac, a TV and an iPhone"></a>
+
+<table>
+  <tr>
+    <td width="50%"><a href=".github/screenshots/now-playing.jpg"><img src=".github/screenshots/now-playing.jpg" width="100%" alt="Now playing on Windows and iPhone: the artist and song above the cover"></a></td>
+    <td width="50%"><a href=".github/screenshots/up-next.jpg"><img src=".github/screenshots/up-next.jpg" width="100%" alt="Up next on Mac and Android: the next songs and the playlist they come from"></a></td>
+  </tr>
+  <tr>
+    <td width="50%"><a href=".github/screenshots/new-muzic.jpg"><img src=".github/screenshots/new-muzic.jpg" width="100%" alt="New muzic on Mac and iPhone: last week's songs and albums"></a></td>
+    <td width="50%"><a href=".github/screenshots/from-spotify.jpg"><img src=".github/screenshots/from-spotify.jpg" width="100%" alt="Spotify's own playlists on Mac, and Discover Weekly open on iPhone"></a></td>
+  </tr>
+  <tr>
+    <td width="50%"><a href=".github/screenshots/album-wall.jpg"><img src=".github/screenshots/album-wall.jpg" width="100%" alt="The album wall on a full-screen desktop and the Android lock screen"></a></td>
+    <td width="50%"><a href=".github/screenshots/library.jpg"><img src=".github/screenshots/library.jpg" width="100%" alt="Albums on Windows and playlists on Mac"></a></td>
+  </tr>
+  <tr>
+    <td width="50%"><a href=".github/screenshots/android-tv.jpg"><img src=".github/screenshots/android-tv.jpg" width="100%" alt="The home screen and now playing on Android TV"></a></td>
+    <td width="50%"><a href=".github/screenshots/colours.jpg"><img src=".github/screenshots/colours.jpg" width="100%" alt="ZPLAYER on eight phones, each in a different accent colour, half of them in the light theme"></a></td>
+  </tr>
+</table>
+
+The screenshots use a sample library with made-up artists and covers.
+
 - [Install](#install): download the app and connect Spotify
 - [Build from source](#build-from-source): make the apps yourself
 

@@ -150,9 +150,28 @@ try {
   await page.keyboard.press('Enter');
   const albumTitle = page.locator('.page-head .page-title');
   await albumTitle.waitFor();
-  assert.ok(releaseName.startsWith(await albumTitle.textContent()), releaseName);
+  const albumName = await albumTitle.textContent();
+  assert.ok(releaseName.startsWith(albumName), releaseName);
   await page.waitForSelector('.row');
   await page.waitForTimeout(450);
+  // From there to its artist, whose page lists it too, and back one page at a time.
+  await focused('.page-actions button');
+  const by = '.route:not([hidden]) .page-head button:not(.page-actions button)';
+  await press('ArrowUp', by);
+  const artistName = await active();
+  await page.keyboard.press('Enter');
+  await page.waitForSelector('.route:not([hidden]) [aria-label="albums and singles"] .row');
+  assert.equal(await page.locator('.route:not([hidden]) .page-title').textContent(), artistName);
+  // The singles load on the way down, so the remote can walk on to the release it came from.
+  const title = () => page.evaluate(() => document.activeElement.querySelector('.row-title')?.textContent);
+  for (let i = 0; i < 40 && await title() !== albumName; i++) {
+    await page.keyboard.press('ArrowDown');
+    await page.waitForTimeout(60);
+  }
+  assert.equal(await title(), albumName);
+  await press('Escape', '.section:first-child li:first-child > .row');
+  await press('Escape', by);
+  assert.equal(await active(), artistName);
   await press('Escape', '.qp-section:nth-child(2) .qp-tile');
   assert.equal(await active(), releaseName);
   const all = page.getByRole('button', { name: 'all new music' });

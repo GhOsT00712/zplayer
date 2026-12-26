@@ -10,6 +10,7 @@ use serde_json::Value;
 use tokio::sync::{Mutex, Notify};
 
 use crate::proxy::account_request;
+use crate::scopes::REQUIRED;
 use crate::{select_refresh_token, Credential, CredentialStore, Failure};
 
 pub const TOKEN_ENDPOINT: &str = "https://accounts.spotify.com/api/token";
@@ -54,6 +55,8 @@ pub struct Auth {
     // Spotify's addresses; only tests point them elsewhere.
     token_url: String,
     account_url: String,
+    /// How long after a failed account check to try it once more.
+    recheck_after: Duration,
 }
 
 fn cached(response: &TokenResponse) -> AccessToken {
@@ -97,6 +100,7 @@ impl Auth {
             store,
             token_url: TOKEN_ENDPOINT.to_owned(),
             account_url: ACCOUNT_URL.to_owned(),
+            recheck_after: Duration::from_secs(2),
         }
     }
 
@@ -266,17 +270,31 @@ impl Auth {
             refresh_token: select_refresh_token(response.refresh_token.as_deref(), None)
                 .ok_or_else(no_refresh_token)?,
         };
-        if let Err(error) =
-            account_request(&self.client, &self.account_url, &response.access_token).await
-        {
+        let check = || account_request(&self.client, &self.account_url, &response.access_token);
+        let mut checked = check().await;
+        if checked.as_ref().is_err_and(|error| error.status != Some(403)) {
+            tokio::time::sleep(self.recheck_after).await;
+            checked = check().await;
+        }
+        if let Err(error) = checked {
             // Spotify refuses accounts the developer app doesn't list. Anything else (a dropped
-            // connection) doesn't mean the setup is wrong, so a first sign-in carries on; one that
-            // would replace a working sign-in doesn't take the chance.
-            if error.status == Some(403) || matches!(self.client_id().await, Ok(Some(_))) {
+            // connection) doesn't mean the setup is wrong, so the sign-in goes through, unless it
+            // would replace one that works.
+            if error.status == Some(403) || self.saved_is_usable().await {
                 return Err(error);
             }
         }
         Ok((credential, cached(&response)))
+    }
+
+    /// Whether the apps can go on with the saved sign-in. Spotify being out of reach says nothing against it.
+    async fn saved_is_usable(&self) -> bool {
+        match self.granted_scopes().await {
+            Ok(granted) => REQUIRED.iter().all(|scope| granted.iter().any(|g| g == scope)),
+            Err(Failure { status: Some(status), .. }) => status == 429 || status >= 500,
+            // no answer from Spotify, or a store that can't be read
+            Err(error) => error.endpoint.is_some(),
+        }
     }
 
     /// Ends an open sign-in attempt, if any, and forgets the account.
@@ -349,6 +367,7 @@ mod tests {
         let mut auth = Auth::new(store.clone());
         auth.token_url = format!("{origin}/api/token");
         auth.account_url = format!("{origin}/v1/me");
+        auth.recheck_after = Duration::from_millis(10);
         (auth, store)
     }
 
@@ -382,6 +401,57 @@ mod tests {
         let (refused, store) = auth(None, &[GRANTED, REFUSED]);
         assert_eq!(refused.sign_in("busy", async { Ok(approval()) }).await.unwrap_err().status, Some(403));
         assert_eq!(saved(&store), None);
+    }
+
+    const ACCEPTED: (&str, &str) = ("200 OK", r#"{"id":"me"}"#);
+    const LIMITED: (&str, &str) = ("429 Too Many Requests", r#"{"error":{"status":429,"message":"Slow down"}}"#);
+    const DOWN: (&str, &str) = ("503 Service Unavailable", "");
+    /// Answers to the saved sign-in asking for a token.
+    const USABLE: (&str, &str) = ("200 OK", r#"{"access_token":"old-access","expires_in":3600,"scope":"user-library-read user-library-modify playlist-read-private playlist-read-collaborative user-read-recently-played user-read-playback-state user-modify-playback-state"}"#);
+    const LACKS_A_PERMISSION: (&str, &str) = ("200 OK", r#"{"access_token":"old-access","expires_in":3600,"scope":"user-library-read"}"#);
+    const APP_DELETED: (&str, &str) = ("400 Bad Request", r#"{"error":"invalid_client"}"#);
+
+    #[tokio::test]
+    async fn a_temporary_failure_of_the_check_is_tried_once_more() {
+        for failure in [LIMITED, DOWN] {
+            let (auth, store) = auth(Some("old"), &[GRANTED, failure, ACCEPTED]);
+            auth.sign_in("busy", async { Ok(approval()) }).await.unwrap();
+            assert_eq!(saved(&store).as_deref(), Some("new-refresh"));
+        }
+        // refused the second time: still never saved
+        for old in [None, Some("old")] {
+            let (auth, store) = auth(old, &[GRANTED, DOWN, REFUSED]);
+            assert_eq!(auth.sign_in("busy", async { Ok(approval()) }).await.unwrap_err().status, Some(403));
+            assert_eq!(saved(&store).as_deref(), old);
+        }
+    }
+
+    #[tokio::test]
+    async fn a_usable_sign_in_is_kept_while_the_new_one_cannot_be_checked() {
+        // Spotify not answering for the saved one either says nothing against it
+        for (failure, status) in [(LIMITED, 429), (DOWN, 503)] {
+            for old in [USABLE, DOWN, LIMITED] {
+                let (auth, store) = auth(Some("old"), &[GRANTED, failure, failure, old]);
+                assert_eq!(auth.sign_in("busy", async { Ok(approval()) }).await.unwrap_err().status, Some(status));
+                assert_eq!(saved(&store).as_deref(), Some("old"));
+            }
+        }
+    }
+
+    #[tokio::test]
+    async fn an_unusable_sign_in_does_not_keep_the_new_one_out() {
+        for failure in [LIMITED, DOWN] {
+            for old in [LACKS_A_PERMISSION, APP_DELETED, ("400 Bad Request", r#"{"error":"invalid_grant"}"#)] {
+                let (auth, store) = auth(Some("old"), &[GRANTED, failure, failure, old]);
+                auth.sign_in("busy", async { Ok(approval()) }).await.unwrap();
+                assert_eq!(saved(&store).as_deref(), Some("new-refresh"));
+                assert_eq!(auth.access(None).await.unwrap().as_deref(), Some("new"));
+            }
+        }
+        // but a refusal does, whatever was saved
+        let (auth, store) = auth(Some("old"), &[GRANTED, REFUSED]);
+        assert!(auth.sign_in("busy", async { Ok(approval()) }).await.is_err());
+        assert_eq!(saved(&store).as_deref(), Some("old"));
     }
 
     #[tokio::test]

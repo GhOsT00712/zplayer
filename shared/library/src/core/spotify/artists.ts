@@ -58,13 +58,17 @@ export async function fetchReleasesSince(transport: Transport, artistId: string,
 /** Cursors from here on read singles: far above any number of albums. */
 const SINGLES = 1_000_000;
 
-/** An artist's albums, then their singles, as one list. Two requests, because Spotify documents no order for a mixed one. */
+/**
+ * An artist's albums, then their singles, as one list. Two requests, because Spotify documents no order for a mixed one.
+ * With no albums left to show, the singles come in the same go: a TV remote can only scroll to rows, so an empty
+ * page below your own songs would never be reached and the singles never asked for.
+ */
 export async function fetchArtistReleases(transport: Transport, artistId: string, cursor = 0): Promise<Page<AlbumSummary>> {
   if (cursor < SINGLES) {
     const albums = await fetchArtistAlbums(transport, artistId, 'album', cursor);
-    return { items: albums.items, next: albums.next ?? SINGLES };
+    if (albums.items.length || albums.next !== null) return { items: albums.items, next: albums.next ?? SINGLES };
   }
-  const singles = await fetchArtistAlbums(transport, artistId, 'single', cursor - SINGLES);
+  const singles = await fetchArtistAlbums(transport, artistId, 'single', Math.max(0, cursor - SINGLES));
   return { items: singles.items, next: singles.next === null ? null : singles.next + SINGLES };
 }
 

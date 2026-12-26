@@ -1,6 +1,6 @@
 import { testExit } from './exit.mjs';
 import { testSearch } from './search.mjs';
-import { testBlankPages, testRetryFocus, testSearchRequests } from './searchLoading.mjs';
+import { testBlankPages, testRetryFocus, testSearchRequests, testSinglesOnly } from './searchLoading.mjs';
 import assert from 'node:assert/strict';
 import { chromium } from 'playwright-core';
 import { createServer } from 'vite';
@@ -12,7 +12,7 @@ try {
   browser = await chromium.launch({ channel: process.env.TV_BROWSER || 'chrome' });
   await testExit(browser, server.resolvedUrls.local[0]);
   await testSearch(browser, server.resolvedUrls.local[0]);
-  await Promise.all([testSearchRequests, testBlankPages, testRetryFocus].map(test => test(browser, server.resolvedUrls.local[0])));
+  await Promise.all([testSearchRequests, testBlankPages, testRetryFocus, testSinglesOnly].map(test => test(browser, server.resolvedUrls.local[0])));
   const page = await browser.newPage();
   page.setDefaultTimeout(5000);
   const errors = [];

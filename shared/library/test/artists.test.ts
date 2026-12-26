@@ -24,11 +24,23 @@ describe("an artist's releases", () => {
     expect(spotify.calls).toHaveLength(3);
   });
 
-  it('goes straight on to the singles when there are no albums', async () => {
-    spotify.releases.set('x', releases(2, 'single'));
+  it('brings the first singles at once when there are no albums, because a TV remote cannot scroll to an empty list', async () => {
+    spotify.releases.set('x', releases(12, 'single'));
     const list = createPager((cursor) => library.artistReleases('x', cursor));
-    while (!list.get().done) await list.loadMore();
-    expect(list.get()).toMatchObject({ items: [{ id: 'single0' }, { id: 'single1' }], done: true });
+    await list.loadMore();
+    expect(list.get().items.map((a) => a.id)).toEqual(releases(10, 'single').map((r) => r.id));
+    expect(spotify.calls).toHaveLength(2);
+    await list.loadMore();
+    expect(list.get().items).toHaveLength(12);
+    expect(list.get().done).toBe(true);
+    expect(spotify.calls).toHaveLength(3);
+  });
+
+  it('ends after one look at each when there is nothing at all', async () => {
+    const list = createPager((cursor) => library.artistReleases('x', cursor));
+    await list.loadMore();
+    expect(list.get()).toMatchObject({ items: [], done: true });
+    expect(spotify.calls).toHaveLength(2);
   });
 });
 

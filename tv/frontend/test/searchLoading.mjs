@@ -126,3 +126,25 @@ export async function testRetryFocus(browser, url) {
   await page.waitForSelector(shown('li:nth-child(11) > .row'));
   await page.close();
 }
+
+/** An artist with singles but no albums, below many of your songs: the remote can walk down to the singles. */
+export async function testSinglesOnly(browser, url) {
+  const { page, type, pivot } = await openSearch(browser, url);
+  await page.evaluate(() => {
+    const single = i => ({ id: 's' + i, name: 'only single ' + i, album_type: 'single', release_date: '2024', images: [], artists: [] });
+    window.answer = path => !path.startsWith('/artists/') ? undefined
+      : { items: path.includes('include_groups=single') ? [1, 2, 3].map(single) : [], next: null };
+  });
+  await type('coast');
+  await pivot('artists');
+  await page.locator(shown('.row:has-text("Amber Coast")')).click();
+  await page.waitForSelector('.page-actions button:focus');
+  await page.locator(shown('.page-body .row')).nth(10).waitFor(); // your songs come first
+  const focused = () => page.evaluate(() => document.activeElement.querySelector('.row-title')?.textContent);
+  for (let i = 0; i < 40 && await focused() !== 'only single 3'; i++) {
+    await page.keyboard.press('ArrowDown');
+    await page.waitForTimeout(40);
+  }
+  assert.equal(await focused(), 'only single 3');
+  await page.close();
+}

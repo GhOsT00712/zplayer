@@ -87,6 +87,8 @@ export interface Failure {
   message: string;
   endpoint?: string | null;
   reauthenticate?: boolean;
+  /** Spotify's own reason code, for example QUOTA_EXCEEDED. */
+  reason?: string | null;
 }
 
 export function messageOf(error: unknown): string {

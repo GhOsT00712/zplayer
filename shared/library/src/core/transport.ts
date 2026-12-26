@@ -15,10 +15,14 @@ export function retryAfterSeconds(error: unknown): number | null {
   return match ? Number(match[1]) : 2;
 }
 
+/** The daily allowance is used up. Spotify says not to retry these automatically. */
+export const isQuotaExceeded = (error: unknown) => (error as Failure | undefined)?.reason === 'QUOTA_EXCEEDED';
+
 export interface BackoffOptions {
   retries?: number;
   /** Replaceable in tests. */
   sleep?: (ms: number) => Promise<void>;
+  /** A longer wait than this is reported at once instead of leaving the caller hanging. */
   maxWaitSeconds?: number;
 }
 
@@ -34,8 +38,8 @@ export function withBackoff(inner: Transport, options: BackoffOptions = {}): Tra
           return await inner.call<T>(path, method, body);
         } catch (error) {
           const wait = retryAfterSeconds(error);
-          if (wait === null || attempt >= retries) throw error;
-          await sleep(Math.min(wait, maxWaitSeconds) * 1000);
+          if (wait === null || wait > maxWaitSeconds || isQuotaExceeded(error) || attempt >= retries) throw error;
+          await sleep(wait * 1000);
         }
       }
     },

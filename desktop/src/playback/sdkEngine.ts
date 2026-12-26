@@ -1,6 +1,6 @@
 import { invoke } from '@tauri-apps/api/core';
 import {
-  messageOf, setRepeatState, setShuffleState, setVolumeLevel, withBackoff,
+  isQuotaExceeded, messageOf, setRepeatState, setShuffleState, setVolumeLevel, withBackoff,
   type Account, type Device, type PlaybackEngine, type PlaybackState, type RepeatMode, type Song, type Transport,
 } from '@zplayer/library';
 import { loadSdk, type SdkPlayer, type SdkState, type SpotifyTrack } from './sdk';
@@ -122,7 +122,8 @@ export class SdkEngine implements PlaybackEngine {
     try {
       return await invoke<T>('spotify_api', { path, method, body: body ?? null });
     } catch (error) {
-      if (statusOf(error) === 429) {
+      // a used-up quota covers some endpoints, so it must not hold back playback
+      if (statusOf(error) === 429 && !isQuotaExceeded(error)) {
         const seconds = /retry after (\d+)s/.exec(messageOf(error))?.[1];
         this.rateLimitedUntil = Date.now() + 1000 * (seconds ? Math.max(1, Number(seconds)) : 30);
       }

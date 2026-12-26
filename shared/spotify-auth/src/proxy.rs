@@ -44,6 +44,11 @@ pub fn api_url(path: &str) -> Result<Url, Failure> {
         .ok_or_else(|| Failure::local("Invalid Spotify API path."))
 }
 
+/// Spotify's reason code: `{"error": {"status": 429, "reason": "QUOTA_EXCEEDED"}}`.
+fn reason_of(body: &Value) -> Option<String> {
+    body.pointer("/error/reason").and_then(Value::as_str).map(str::to_owned)
+}
+
 impl Auth {
     pub async fn api(&self, path: &str, method: &str, body: Option<Value>) -> Result<Value, Failure> {
         let verb = parse_method(method)?;
@@ -85,7 +90,7 @@ impl Auth {
             if let Some(seconds) = retry_after {
                 message.push_str(&format!(" (retry after {seconds}s)"));
             }
-            return Err(Failure::request(&endpoint, Some(status.as_u16()), message));
+            return Err(Failure { reason: reason_of(&json), ..Failure::request(&endpoint, Some(status.as_u16()), message) });
         }
         let text = response.text().await.unwrap_or_default();
         match serde_json::from_str(&text) {
@@ -136,5 +141,13 @@ mod tests {
         assert!(api_url("me/tracks").is_err());
         assert!(parse_method("DELETE").is_ok());
         assert!(parse_method("PATCH").is_err());
+    }
+
+    #[test]
+    fn reads_the_reason_code() {
+        let quota = serde_json::json!({ "error": { "status": 429, "message": "Too many requests", "reason": "QUOTA_EXCEEDED" } });
+        assert_eq!(reason_of(&quota).as_deref(), Some("QUOTA_EXCEEDED"));
+        assert_eq!(reason_of(&serde_json::json!({ "error": { "status": 429 } })), None);
+        assert_eq!(reason_of(&Value::Null), None);
     }
 }

@@ -7,12 +7,9 @@ import type { RemoteSnapshot } from '../../playback/appRemoteEngine';
 import { albumMeta, artOf, artistNames, statusOf, waitOf } from '../format';
 import type { RouteName } from '../routes';
 
-/** What the phone's engines add to PlaybackEngine. */
-export type PhoneEngine = PlaybackEngine & { playUpcoming(offset: number): Promise<void> };
-
 /** Everything a screen needs. Built once per render in App. */
 export interface Ctx {
-  engine: PhoneEngine;
+  engine: PlaybackEngine;
   open: (route: RouteName) => void;
   back: () => void;
   /** Opens now playing (the first word on home). */

@@ -2,7 +2,7 @@
 // SpotifyRemote.kt (see ../../../app/src-tauri/gen/android/...) exposes window.ZpRemote and calls
 // window.zpRemoteEvent (../platform/ios.ts does on iPhone); this wraps both as a PlaybackEngine. Likes do not go through here: they use
 // the Web API (core like.ts), the same path as Windows.
-import { mapSong, playContext, unknownAppFix, type PlaybackEngine, type PlaybackState, type RepeatMode, type Song, type Transport } from '@zplayer/library';
+import { mapSong, playContext, unknownAppFix, type Failure, type PlaybackEngine, type PlaybackState, type RepeatMode, type Song, type Transport } from '@zplayer/library';
 
 /** What SpotifyRemote.kt sends (window.zpRemoteEvent). */
 interface RemoteTrack { uri: string; name: string; artist: string; artists: string; album: string; albumUri: string; durationMs: number; image: string; isEpisode: boolean }
@@ -38,7 +38,7 @@ declare global {
 }
 
 export type RemoteStatus = 'off' | 'connecting' | 'connected' | 'asleep' | 'failed';
-export interface RemoteSnapshot { status: RemoteStatus; error: string | null; upcoming: Song[] }
+export interface RemoteSnapshot { status: RemoteStatus; error: string | null }
 
 /** Plain-language versions of App Remote's errors. */
 export function remoteMessage(code: string, message: string) {
@@ -76,7 +76,7 @@ function songFrom(track: RemoteTrack): Song {
 
 export class AppRemoteEngine implements PlaybackEngine {
   readonly capabilities = { volume: false, devices: true, queue: true }; // the phone's volume keys do volume
-  private snap: RemoteSnapshot = { status: 'off', error: null, upcoming: [] };
+  private snap: RemoteSnapshot = { status: 'off', error: null };
   private state: RemoteState | null = null;
   private enriched = new Map<string, Song>();
   private listeners = new Set<() => void>();
@@ -118,7 +118,7 @@ export class AppRemoteEngine implements PlaybackEngine {
     window.clearTimeout(this.timer);
     this.remote?.disconnect();
     this.state = null;
-    this.set({ status: 'off', upcoming: [] });
+    this.set({ status: 'off' });
   }
 
   private onVisible = () => {
@@ -159,7 +159,7 @@ export class AppRemoteEngine implements PlaybackEngine {
     }
   }
 
-  /** On a new song: look up its artist ids, and what comes after it. */
+  /** On a new song: look up its artist ids. */
   private onTrack(uri: string | undefined) {
     if (!uri || uri === this.lastTrack) return;
     this.lastTrack = uri;
@@ -172,10 +172,6 @@ export class AppRemoteEngine implements PlaybackEngine {
           if (track?.id && this.lastTrack === uri) { this.enriched.set(uri, mapSong({ ...track, id: track.id })); this.emit(); }
         }, () => {});
       }
-      void this.transport.call<{ queue?: (Parameters<typeof mapSong>[0] & { id: string })[] } | null>('/me/player/queue').then(result => {
-        if (this.lastTrack !== uri) return;
-        this.set({ upcoming: (result?.queue ?? []).filter(t => t.type !== 'episode' && t.id).slice(0, 20).map(t => mapSong(t)) });
-      }, () => { if (this.lastTrack === uri) this.set({ upcoming: [] }); });
     }, 600);
   }
 
@@ -212,25 +208,13 @@ export class AppRemoteEngine implements PlaybackEngine {
     this.whenConnected(() => this.remote!.playTracks(JSON.stringify(queue), false, ''));
   }
 
-  /** The songs after the current one (the Spotify app must be the active player). */
-  async playUpcoming(offset: number) {
-    const context = this.state?.contextUri;
-    const picked = this.snap.upcoming[offset];
-    // iPhone's SDK can't find a song in the playing list, but the Web API can
-    if (this.remote?.opensSpotify && picked && this.snap.status === 'connected' && /^spotify:(album|playlist):/.test(context ?? '')) {
-      try { return await playContext(this.transport, context!, picked.uri); } catch { /* play them as single songs */ }
-    }
-    const queue = this.snap.upcoming.slice(offset).map(song => song.uri);
-    if (queue.length) this.whenConnected(() => this.remote!.playTracks(JSON.stringify(queue), true, ''));
-  }
-
   /**
    * The Spotify app starts at a place in the list; only the Web API can start at a song, and only once the app is
    * the active player. When it isn't, the list is started first.
    */
   private async playFrom(contextUri: string, songUri: string) {
     const start = () => playContext(this.transport, contextUri, songUri);
-    const noPlayer = (error: unknown) => (error as { status?: number } | undefined)?.status === 404;
+    const noPlayer = (error: unknown) => (error as Failure | undefined)?.reason === 'NO_ACTIVE_DEVICE';
     try { return await start(); } catch (error) { if (!noPlayer(error) || !this.remote) throw error; }
     this.whenConnected(() => this.remote!.play(contextUri));
     for (let tries = 3; ; tries--) {

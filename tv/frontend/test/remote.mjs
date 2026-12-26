@@ -1,5 +1,6 @@
 import { testExit } from './exit.mjs';
 import { testSearch } from './search.mjs';
+import { testUpNext } from './upNext.mjs';
 import { testRetryFocus, testSearchRequests, testSinglesOnly } from './searchLoading.mjs';
 import assert from 'node:assert/strict';
 import { chromium } from 'playwright-core';
@@ -86,7 +87,10 @@ try {
   assert.ok(await page.locator('.now-title + .now-artist').isVisible());
   await press('ArrowUp', '.now-artist');
   await press('ArrowUp', '.now .back-corner');
-  await press('ArrowRight', '.now-top button');
+  // Up next: its button comes before full screen, and the remote reaches the playlist's name and every song.
+  await press('ArrowRight', '.now-next-button button');
+  await testUpNext(page, press);
+  await press('ArrowRight', '.now-top > button');
   await press('Enter', '.mosaic-controls button:nth-child(2)');
   assert.equal(await page.locator('.mosaic .seek, .mosaic-progress').count(), 1);
   assert.equal(await page.locator('.mosaic-controls input').count(), 0);
@@ -128,10 +132,10 @@ try {
   await page.waitForSelector('.mosaic.is-idle', { timeout: 7000 });
   await press('ArrowRight', '.mosaic-controls button:nth-child(3)');
   await page.waitForSelector('.mosaic:not(.is-idle)');
-  await press('Escape', '.now-top button');
+  await press('Escape', '.now-top > button');
   await press('Enter', '.mosaic-controls button:nth-child(2)');
   assert.notDeepEqual(await layout(), firstWall, 'reopening randomizes tile positions');
-  await press('Escape', '.now-top button');
+  await press('Escape', '.now-top > button');
   await press('Escape', '.home-nav-item:first-child');
   // New music: an album tile opens its album, the big tile everything new, and Back returns to what was pressed.
   const active = () => page.evaluate(() => document.activeElement.getAttribute('aria-label') ?? document.activeElement.textContent);

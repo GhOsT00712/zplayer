@@ -8,6 +8,7 @@ import { ConfirmButton, List, MiniPlayer, Mosaic, NowPlaying, PageBackground, Ro
   ThemeSwitch, TopMenu, type PlayerControls } from '@zplayer/theme';
 import { trackInfo } from '@zplayer/desktop-ui/format';
 import { PIVOT, type Action, type RouteName } from '@zplayer/desktop-ui/routes';
+import { useUpNextPanel } from '@zplayer/desktop-ui/useUpNextPanel';
 import { usePrefs } from '@zplayer/desktop-ui/usePrefs';
 import { StartPage } from '@zplayer/desktop-ui/screens/StartPage';
 import { MusicHub } from '@zplayer/desktop-ui/screens/MusicHub';
@@ -123,6 +124,10 @@ function Player({ topArtists, target, prefs, sync, signOut }: {
     window.addEventListener('tv-resume', discover);
     return () => window.removeEventListener('tv-resume', discover);
   }, [discover]);
+  const upNext = useUpNextPanel({ enabled: now && !!song, wide: true, action, openPlaylist: playlist => {
+    setNow(false);
+    if (top.route.kind !== 'playlist' || top.route.playlist.id !== playlist.id) open({ kind: 'playlist', playlist });
+  } });
   const [scrub, setScrub] = useState<number>();
   const seekTimer = useRef(0);
   useEffect(() => {
@@ -256,7 +261,7 @@ function Player({ topArtists, target, prefs, sync, signOut }: {
         engine, prefs, open, back, onPivot, inputEnabled: false, action, busy, sync, playingId: song?.id,
       })}</Route>)}
     </Shell>
-    {now && track && <NowPlaying track={track} background={portrait} controls={controls} onClose={back} onFullscreen={() => setFull(true)}
+    {now && track && <NowPlaying track={track} upNext={upNext} background={portrait} controls={controls} onClose={back} onFullscreen={() => setFull(true)}
       onArtist={artist && (() => { setNow(false); open({ kind: 'artist', id: artist.id, name: artist.name, artwork: song?.album.artwork }); })} />}
     {full && track && <Mosaic track={track} controls={controls} onClose={closeFull} idleMs={5000} viewport={{ w: 1280, h: 720 }} expandedControls exitHint="Exit full screen" fullscreen={fullscreen}
       covers={covers} />}

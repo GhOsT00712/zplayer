@@ -32,7 +32,7 @@ export function mockRuntime() {
     signOut: async () => {},
     scopes: async () => [...REQUIRED_SCOPES, TOP_SCOPE],
   };
-  const runtime = { engine, fake, upcoming: () => engine.upcoming };
+  const runtime = { engine, fake };
   void MOCK_ACCOUNT;
   return { runtime, transport: fake, auth };
 }

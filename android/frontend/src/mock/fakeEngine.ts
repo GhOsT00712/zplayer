@@ -24,8 +24,6 @@ export class FakeEngine implements PlaybackEngine {
   /** For the fake Spotify's player endpoints. */
   get from() { return { context: this.context, songs: this.queue.slice(this.index) }; }
 
-  get upcoming() { return this.queue.slice(this.index + 1, this.index + 21); }
-
   getState(): PlaybackState {
     const key = `${this.index}|${this.playing}|${this.shuffle}|${this.repeat}|${this.position}|${this.queue.length}`;
     if (this.cached?.key === key) return this.cached.value;
@@ -67,7 +65,6 @@ export class FakeEngine implements PlaybackEngine {
     this.context = contextUri;
     this.begin(songs, index);
   }
-  async playUpcoming(offset: number) { this.index += 1 + offset; this.begin(this.queue, Math.min(this.index, this.queue.length - 1)); }
   async toggle() {
     this.position = this.getState().positionMs; this.at = Date.now(); this.playing = !this.playing;
     this.schedule(); this.emit();

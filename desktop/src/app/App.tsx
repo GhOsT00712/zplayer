@@ -5,6 +5,7 @@ import { useAccount, useLiked, useLibrarySync, usePlayback, usePlaylists, useSon
 import { MiniPlayer, Mosaic, NowPlaying, PageBackground, Route, Shell, TitleBar, TopMenu, WindowControls, spacePressesButton, useSwipe, type FullscreenAdapter, type PlayerControls } from '@zplayer/theme';
 import type { Environment } from '../platform/environment';
 import { isMac } from '../platform/os';
+import { useUpNextPanel } from '@zplayer/desktop-ui/useUpNextPanel';
 import { usePrefs } from '@zplayer/desktop-ui/usePrefs';
 import type { SdkEngine } from '../playback/sdkEngine';
 import { artOf, trackInfo } from '@zplayer/desktop-ui/format';
@@ -127,6 +128,13 @@ export function App({ engine, environment }: { engine: SdkEngine & PlaybackEngin
 
   const open = useCallback((route: RouteName) => setStack(s => [...s, { key: nextKey.current++, route }]), []);
   const back = useCallback(() => setStack(s => s.length > 1 ? s.slice(0, -1) : s), []);
+  const upNext = useUpNextPanel({ enabled: nowOpen && !!song, action, openPlaylist: playlist => {
+    setNowOpen(false);
+    const at = stack[stack.length - 1]!.route;
+    if (at.kind !== 'playlist' || at.playlist.id !== playlist.id) open({ kind: 'playlist', playlist });
+  } });
+  const closeUpNext = useRef(upNext.close);
+  closeUpNext.current = upNext.close;
   const onPivot = useCallback((pivot: number) => setStack(s => s.map((entry, i) => i === s.length - 1 && entry.route.kind === 'music' ? { ...entry, route: { ...entry.route, pivot } } : entry)), []);
   // Swiping goes through the menu's sections in order and around again; home leads to the first one.
   const swipeRoute = stack[stack.length - 1]!.route;
@@ -147,7 +155,7 @@ export function App({ engine, environment }: { engine: SdkEngine & PlaybackEngin
   useEffect(() => {
     const goBack = () => {
       if (fullOpen) setFullOpen(false);
-      else if (nowOpen) setNowOpen(false);
+      else if (nowOpen) { if (!closeUpNext.current()) setNowOpen(false); }
       else back();
     };
     const onKey = (event: KeyboardEvent) => {
@@ -278,7 +286,7 @@ export function App({ engine, environment }: { engine: SdkEngine & PlaybackEngin
         return <Route key={entry.key} visible={top}>{page(entry.route, ctx)}</Route>;
       })}
     </Shell>
-    {nowOpen && track && <NowPlaying poster track={track} controls={controls} onClose={() => setNowOpen(false)}
+    {nowOpen && track && <NowPlaying poster track={track} controls={controls} upNext={upNext} onClose={() => setNowOpen(false)}
       onArtist={artist ? () => { setNowOpen(false); open({ kind: 'artist', id: artist.id, name: artist.name, artwork: song?.album.artwork }); } : undefined}
       onFullscreen={() => setFullOpen(true)} />}
     {fullOpen && track && <Mosaic track={track} covers={covers.length ? covers : [artOf(song?.album.artwork)]}

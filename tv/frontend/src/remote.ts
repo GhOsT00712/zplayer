@@ -45,11 +45,13 @@ function move(from: HTMLElement, key: string) {
   // Up and Down go through the whole scrolling page before leaving it for the menu or the player bar.
   const pane = horizontal ? null : from.closest<HTMLElement>(panes);
   const next = (pane && nearest(from, pane, horizontal, sign)) ?? nearest(from, root(), horizontal, sign);
+  // Left of up next there is often nothing level with the row: go to the play button.
+  if (!next && key === 'ArrowLeft' && from.closest('.now-next')) return focus(primary());
   // Coming to the pivot headers from above or below means the one that is showing, not the nearest.
   focus(!horizontal && next?.matches('.pivot-header') ? next.parentElement!.querySelector<HTMLElement>('[aria-selected=true]') : next);
 }
 
-const panes = '.pivot-pane, .page-scroll, .text-page-scroll';
+const panes = '.pivot-pane, .page-scroll, .text-page-scroll, .now-next';
 
 /**
  * Pressing retry, or the end of a rate limit, removes the button the remote is on. The focus then waits where
@@ -60,7 +62,7 @@ function keepPlace() {
   let above: HTMLElement | null = null;
   const settle = () => {
     if (!place?.offsetWidth) return false;
-    const target = above?.isConnected ? above : place.querySelector<HTMLElement>('button:enabled');
+    const target = above?.isConnected ? above : place.querySelector<HTMLElement>('.next-row') ?? place.querySelector<HTMLElement>('button:enabled');
     if (target) focus(target);
     else {
       place.tabIndex = -1;
@@ -80,7 +82,7 @@ function keepPlace() {
     note(el: HTMLElement) {
       if (el === place) return;
       const button = el.matches('.state-msg button, .loading-row button');
-      place = button ? el.closest<HTMLElement>('.section, .pivot-pane, .page-body') : null;
+      place = button ? el.closest<HTMLElement>('.section, .pivot-pane, .page-body') : el.closest<HTMLElement>('.now-next'); // a played song leaves the list
       above = button ? el.closest('li')?.previousElementSibling?.querySelector<HTMLElement>('.row') ?? null : null;
     },
     /** The page changed: true when the lost focus was put back in its place. */

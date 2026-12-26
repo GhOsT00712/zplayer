@@ -146,7 +146,15 @@ export class FakeSpotify implements Transport {
     if (url.pathname === '/me/player/devices') {
       return { devices: mockDevices.map((d, i) => ({ id: d.id, name: d.name, type: d.type, is_active: i === 0, is_restricted: d.restricted })) } as T;
     }
-    if (url.pathname === '/me/player') return (method === 'GET' && this.player ? { context: { uri: this.player().context } } : undefined) as T;
+    if (url.pathname === '/me/player') {
+      const playing = method === 'GET' && this.player?.();
+      if (!playing || !playing.songs.length) return undefined as T;
+      const device = mockDevices[0]!;
+      return {
+        context: { uri: playing.context }, item: raw(byId.get(playing.songs[0]!.id)!), is_playing: true, progress_ms: 0, shuffle_state: false, repeat_state: 'off',
+        device: { id: device.id, name: device.name, type: device.type, is_active: true, is_restricted: false },
+      } as T;
+    }
     throw { status: 404, message: `The preview has no ${path}` };
   }
 }

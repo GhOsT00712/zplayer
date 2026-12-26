@@ -1,7 +1,7 @@
 import { useRef, type CSSProperties, type PointerEvent } from 'react';
 import {
   Backdrop, BackButton, Drift, HeartIcon, NextIcon, PauseIcon, PlayIcon, PreviousIcon, QueueIcon, RepeatIcon, RoundButton,
-  ShuffleIcon, formatTime, useLayer, type PlayerControls, type TrackInfo, type UpNextItem,
+  ShuffleIcon, UpNextFrom, UpNextList, formatTime, useLayer, type PlayerControls, type TrackInfo, type UpNextListProps,
 } from '@zplayer/theme';
 import { DevicesIcon, WallIcon } from './icons';
 
@@ -33,15 +33,14 @@ function useSwipe(onSwipe: (direction: -1 | 1) => void) {
  * the seek bar along its bottom edge with the times under it, then the controls, all sitting low on the screen. The album art, blurred, fills the background. "up next" is a panel that
  * slides in from the right: swipe left, or the queue button. Back closes it first.
  */
-export function PhoneNowPlaying({ track, controls, queue, queueOpen, onQueue, onClose, onPick, onDevices, onWall, onArtist }: {
+export function PhoneNowPlaying({ track, controls, upNext, queueOpen, onQueue, onClose, onDevices, onWall, onArtist }: {
   track: TrackInfo;
   controls: PlayerControls;
-  /** Songs after the current one. */
-  queue: UpNextItem[];
+  /** Songs after the current one, and the playlist they come from. */
+  upNext: UpNextListProps;
   queueOpen: boolean;
   onQueue: (open: boolean) => void;
   onClose: () => void;
-  onPick: (offset: number) => void;
   onDevices?: () => void;
   /** Opens the album wall (iPhone; on Android it's the lock screen). */
   onWall?: () => void;
@@ -103,6 +102,7 @@ export function PhoneNowPlaying({ track, controls, queue, queueOpen, onQueue, on
 
     <section className={`pn-queue${queueOpen ? ' is-open' : ''}`} aria-label="Up next" inert={!queueOpen} {...swipeQueue}>
       <h2 className="pn-queue-title">up next</h2>
+      <UpNextFrom {...upNext} />
       <div className="pn-queue-list">
         <p className="t-meta pane-label">playing</p>
         <div className="next-row is-active">
@@ -110,14 +110,7 @@ export function PhoneNowPlaying({ track, controls, queue, queueOpen, onQueue, on
           <span className="next-copy"><span className="next-title truncate">{track.title}</span><span className="t-meta truncate">{track.artist}</span></span>
         </div>
         <p className="t-meta pane-label">next</p>
-        {queue.length ? <ol className="pn-next">
-          {queue.map((item, i) => <li key={`${item.title}-${i}`}>
-            <button type="button" className="next-row" onClick={() => onPick(i)}>
-              <img src={item.art} alt="" />
-              <span className="next-copy"><span className="next-title truncate">{item.title}</span><span className="t-meta truncate">{item.artist}</span></span>
-            </button>
-          </li>)}
-        </ol> : <p className="empty">end of the queue</p>}
+        <UpNextList {...upNext} />
       </div>
       <div className="pn-queue-controls">
         <RoundButton label="previous" onClick={controls.onPrevious}><PreviousIcon /></RoundButton>

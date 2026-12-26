@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
-import { canFindArtist, createArtistLookup, fetchAccount, messageOf, type Song } from '@zplayer/library';
-import { useAccount, useLibraryContext, useLibrarySync, useLiked, usePlayback, usePlaylists, useSongs } from '@zplayer/library/react';
+import { canFindArtist, createArtistLookup, fetchAccount, messageOf, type PlaybackEngine, type Song } from '@zplayer/library';
+import { useAccount, useLibraryContext, useLibrarySync, useLiked, usePlayback, usePlaylists, useSongs, useUpNext } from '@zplayer/library/react';
 import { MiniPlayer, PageBackground, Route, Shell, accents, spacePressesButton, type DataState, type PlayerControls, type TrackInfo } from '@zplayer/theme';
 import { LockScreen } from '../phone/LockScreen';
 import { PhoneNowPlaying } from '../phone/PhoneNowPlaying';
@@ -15,7 +15,7 @@ import { artOf, artistNames, trackInfo } from './format';
 import { PIVOT, type RouteName } from './routes';
 import { AlbumPage } from './screens/AlbumPage';
 import { ArtistPage } from './screens/ArtistPage';
-import { Forced, type Ctx, type PhoneEngine } from './screens/common';
+import { Forced, type Ctx } from './screens/common';
 import { DevicesPage } from './screens/DevicesPage';
 import { DiagnosticsPage } from './screens/DiagnosticsPage';
 import { HomePage } from './screens/HomePage';
@@ -29,14 +29,13 @@ import { SignedOutScreen, type SignInForm } from './screens/SignedOutScreen';
 
 /** What main.tsx wires up: the Spotify app and Web API in the Android app, fake data in a browser. */
 export interface Runtime {
-  engine: PhoneEngine;
+  engine: PlaybackEngine;
   /** The Spotify app connection (Android app only). */
   remote?: AppRemoteEngine;
   /** The preview's fake Spotify, so the review panel can force loading and error states. */
   fake?: FakeSpotify;
   /** The Client ID of the saved sign-in (Android app only). */
   clientId?: () => Promise<string | null>;
-  upcoming: () => Song[];
 }
 
 type StackEntry = { key: number; route: RouteName };
@@ -93,6 +92,8 @@ export function App({ runtime }: { runtime: Runtime }) {
   const liked = useLiked();
 
   const [nowOpen, setNowOpen] = useState(false);
+  // the iPhone's lock screen card shows the next song, also while now playing is closed
+  const upNext = useUpNext(signedIn && (nowOpen || isIos));
   const [queueOpen, setQueueOpen] = useState(false);
   const [locked, setLocked] = useState(false);
   const [stack, setStack] = useState<StackEntry[]>(HOME);
@@ -316,8 +317,7 @@ export function App({ runtime }: { runtime: Runtime }) {
   </>;
 
   // the lock screen card on iPhone
-  const upcoming = runtime.upcoming();
-  const nextUp = upcoming[0];
+  const nextUp = upNext.songs[0];
   useEffect(() => {
     updateCard(nextUp, accents.find(([name]) => name === prefs.accent)?.[1] ?? accents[0][1]);
   }, [nextUp, song?.id, prefs.accent]);
@@ -370,8 +370,18 @@ export function App({ runtime }: { runtime: Runtime }) {
     </Shell>
     </PageBackground.Provider>
     {nowOpen && track && <PhoneNowPlaying track={track} controls={controls} queueOpen={queueOpen} onQueue={setQueueOpen}
-      queue={upcoming.map(item => ({ title: item.title, artist: artistNames(item), art: artOf(item.album.artwork) }))}
-      onClose={() => setNowOpen(false)} onPick={offset => run(() => engine.playUpcoming(offset))}
+      upNext={{
+        status: upNext.status, resting: upNext.retryAfter !== undefined, onRetry: upNext.retry, from: upNext.source?.title,
+        items: upNext.songs.map(item => ({ id: item.id, title: item.title, artist: artistNames(item), art: artOf(item.album.artwork) })),
+        onPick: index => { const picked = upNext.songs[index]; if (picked) run(() => upNext.play(picked)); },
+        onFrom: () => {
+          const playlist = upNext.source;
+          if (!playlist) return;
+          setNowOpen(false);
+          if (topRoute.kind !== 'playlist' || topRoute.playlist.id !== playlist.id) open({ kind: 'playlist', playlist });
+        },
+      }}
+      onClose={() => setNowOpen(false)}
       onWall={isIos ? openWall : undefined}
       onDevices={() => { setNowOpen(false); open({ kind: 'devices' }); }}
       onArtist={song && canFindArtist(song) ? () => run(() => artistLookup.tap(song)) : undefined} />}

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
-import { fetchAccount, messageOf, type Song } from '@zplayer/library';
+import { canFindArtist, createArtistLookup, fetchAccount, messageOf, type Song } from '@zplayer/library';
 import { useAccount, useLibraryContext, useLibrarySync, useLiked, usePlayback, usePlaylists, useSongs } from '@zplayer/library/react';
 import { MiniPlayer, PageBackground, Route, Shell, accents, spacePressesButton, type DataState, type PlayerControls, type TrackInfo } from '@zplayer/theme';
 import { LockScreen } from '../phone/LockScreen';
@@ -172,20 +172,18 @@ export function App({ runtime }: { runtime: Runtime }) {
     setNowOpen(true);
   };
 
-  const nowShown = useRef(nowOpen);
-  nowShown.current = nowOpen;
-  const findingArtist = useRef(false);
   /** The Spotify app can name an artist without an id: then Spotify is asked first, and now playing stays open until it answers. */
-  const openArtist = (of: Song) => run(async () => {
-    if (findingArtist.current) return;
-    findingArtist.current = true;
-    try {
-      const artist = await library?.songArtist(of);
-      if (!artist || !nowShown.current) return; // closed while Spotify was asked
+  const shownSong = useRef<Song | undefined>(undefined);
+  shownSong.current = nowOpen ? song ?? undefined : undefined;
+  const artistLookup = useMemo(() => createArtistLookup({
+    find: async of => library?.songArtist(of),
+    shown: () => shownSong.current,
+    open: (artist, of) => {
       setNowOpen(false);
       open({ kind: 'artist', id: artist.id, name: artist.name, artwork: of.album.artwork });
-    } finally { findingArtist.current = false; }
-  });
+    },
+  }), [library, open]);
+  useEffect(() => () => artistLookup.cancel(), [artistLookup, nowOpen, song?.id]);
 
   /** iPhone: the album wall opens from now playing, because iOS lets no app draw over its lock screen. */
   const openWall = () => { setNowOpen(false); setLocked(true); };
@@ -373,7 +371,7 @@ export function App({ runtime }: { runtime: Runtime }) {
       onClose={() => setNowOpen(false)} onPick={offset => run(() => engine.playUpcoming(offset))}
       onWall={isIos ? openWall : undefined}
       onDevices={() => { setNowOpen(false); open({ kind: 'devices' }); }}
-      onArtist={song?.artists.length ? () => openArtist(song) : undefined} />}
+      onArtist={song && canFindArtist(song) ? () => run(() => artistLookup.tap(song)) : undefined} />}
     {toastText && !locked && <div className="zp-toast" role="status" onClick={() => { remote?.clearError(); setNotice(null); }}>{toastText}</div>}
     {locked && track && <LockScreen track={track} covers={covers.length ? covers : [track.art]} controls={controls}
       hint={isIos ? 'swipe up to close' : undefined}

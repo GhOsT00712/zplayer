@@ -71,9 +71,13 @@ export async function fetchArtistReleases(transport: Transport, artistId: string
 /** The Spotify app on a phone names artists without ids; those are kept as "name:...", which Spotify can't look up. */
 export const isNameOnly = (artistId: string) => artistId.startsWith('name:');
 
+/** Whether a song's artist can be opened: known already, or found through the song. Spotify can't look up a local file. */
+export const canFindArtist = ({ artists: [lead], uri }: Song) => !!lead && (!isNameOnly(lead.id) || uri.startsWith('spotify:track:'));
+
 /** A song's lead artist with an id. A name-only one is looked up by the song, because the app's names can be cut short. */
 export async function fetchSongArtist(transport: Transport, song: Song): Promise<ArtistRef | undefined> {
   const lead = song.artists[0];
+  if (!canFindArtist(song)) return undefined;
   if (!lead || !isNameOnly(lead.id)) return lead;
   return mapSong(await transport.call<RawTrack & { id: string }>(`/tracks/${encodeURIComponent(song.id)}`)).artists[0];
 }

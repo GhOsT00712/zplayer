@@ -269,6 +269,18 @@ describe('a long wait during a library sync', () => {
     expect((await library.songs()).items.map((s) => s.id)).toEqual(['x']);
   });
 
+  it('a short limit that lasts gets no more tries than anywhere else', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout'] });
+    const spotify = new FakeSpotify();
+    spotify.failOn = (path) => (path === '/me' ? { status: 429, message: 'Slow down (retry after 5s)' } : undefined);
+    const library = await createLibrary({ transport: withBackoff(spotify), db: await openLibraryDb(`wait-${(n += 1)}`) });
+    let failed = false;
+    const sync = library.sync().catch(() => { failed = true; });
+    while (!failed) await vi.advanceTimersByTimeAsync(5_000);
+    await sync;
+    expect(spotify.calls).toHaveLength(5);
+  });
+
   it('is reported at once when it is longer than two minutes', async () => {
     const library = await setup(121);
     await expect(library.sync()).rejects.toMatchObject({ status: 429 });

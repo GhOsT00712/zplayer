@@ -33,7 +33,7 @@ export async function createLibrary({ transport, db }: LibraryOptions) {
   let checking: Promise<void> = Promise.resolve();
   const guard = createAccountGuard();
   /** A whole sync is worth waiting two minutes for, where a screen that is loading gives up after one. */
-  const patient = withBackoff(transport, { retries: 1, maxWaitSeconds: 120 });
+  const patient = withBackoff(transport, { retries: 1, minWaitSeconds: 61, maxWaitSeconds: 120 });
 
   return {
     /** Called when the index changes (sync progress, like, history), so open sections can reload. */

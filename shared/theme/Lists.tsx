@@ -45,10 +45,10 @@ export function Row({ index, title, meta, art, number, trailing, large, active, 
   </li>;
 }
 
-/** The last row of an infinite list: shows while the next page loads, or a retry when it failed. */
-export function LoadingRow({ failed, onRetry, sentinelRef }: { failed?: boolean; onRetry?: () => void; sentinelRef?: (node: HTMLLIElement | null) => void }) {
-  return failed
-    ? <li className="loading-row" ref={sentinelRef}><button type="button" className="text-link" onClick={onRetry}>couldn't load more. try again</button></li>
+/** The last row of an infinite list: shows while the next page loads, a retry when it failed, or a way on when it paused. */
+export function LoadingRow({ failed, paused, onRetry, sentinelRef }: { failed?: boolean; paused?: boolean; onRetry?: () => void; sentinelRef?: (node: HTMLLIElement | null) => void }) {
+  return failed || paused
+    ? <li className="loading-row" ref={sentinelRef}><button type="button" className="text-link" onClick={onRetry}>{failed ? "couldn't load more. try again" : 'keep looking'}</button></li>
     : <li className="loading-row" aria-live="polite" ref={sentinelRef}><span className="t-meta">loading…</span></li>;
 }
 

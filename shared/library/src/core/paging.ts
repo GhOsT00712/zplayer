@@ -5,18 +5,23 @@ export interface PagerState<T> {
   loading: boolean;
   /** No more pages. */
   done: boolean;
+  /** Several pages in a row had nothing to show; more are left, and the next one waits until it is asked for. */
+  paused: boolean;
   error?: unknown;
 }
-
-/** Pages in a row with nothing to show (nulls, episodes) that are read before the list counts as ended. */
-const MAX_EMPTY_PAGES = 5;
 
 /**
  * Infinite-list state without React: loads a page at a time, never two at once, and can reload while
  * keeping as many rows as were already on screen (so a sync refresh does not jump the scroll position).
+ *
+ * A page can have nothing to show (nulls, episodes, local files) while more follow. The list then stays
+ * open, and whoever shows it asks for the next page, so a list nobody looks at reads no further.
+ * `pauseAfter` is for lists with no useful end, such as search: that many such pages in a row pause it.
  */
-export function createPager<T>(load: (offset: number) => Promise<Page<T>>) {
-  let state: PagerState<T> = { items: [], loading: false, done: false };
+export function createPager<T>(load: (offset: number) => Promise<Page<T>>, { pauseAfter = Infinity }: { pauseAfter?: number } = {}) {
+  const fresh: PagerState<T> = { items: [], loading: false, done: false, paused: false };
+  let state = fresh;
+  let blank = 0;
   let next: number | null = 0;
   let generation = 0;
   const listeners = new Set<() => void>();
@@ -28,16 +33,16 @@ export function createPager<T>(load: (offset: number) => Promise<Page<T>>) {
   async function loadMore() {
     if (state.loading || next === null) return;
     const mine = generation;
-    set({ loading: true, error: undefined });
+    const from = next;
+    set({ loading: true, error: undefined, paused: false });
     try {
-      let page = await load(next);
-      for (let empty = 1; !page.items.length && page.next !== null && empty < MAX_EMPTY_PAGES; empty += 1) {
-        if (mine !== generation) return;
-        page = await load(page.next);
-      }
+      const page = await load(from);
       if (mine !== generation) return;
-      next = page.items.length ? page.next : null;
-      set({ items: [...state.items, ...page.items], loading: false, done: next === null });
+      next = page.next === from ? null : page.next; // a page that points at itself would never end
+      blank = page.items.length ? 0 : blank + 1;
+      const paused = next !== null && blank >= pauseAfter;
+      if (paused) blank = 0;
+      set({ items: [...state.items, ...page.items], loading: false, done: next === null, paused });
     } catch (error) {
       if (mine === generation) set({ loading: false, error });
     }
@@ -54,7 +59,8 @@ export function createPager<T>(load: (offset: number) => Promise<Page<T>>) {
     reset() {
       generation += 1;
       next = 0;
-      state = { items: [], loading: false, done: false };
+      blank = 0;
+      state = fresh;
       listeners.forEach((listener) => listener());
       return loadMore();
     },
@@ -73,7 +79,8 @@ export function createPager<T>(load: (offset: number) => Promise<Page<T>>) {
           offset = page.next;
         } while (offset !== null && items.length < wanted);
         next = offset;
-        set({ items, loading: false, done: offset === null });
+        blank = 0;
+        set({ items, loading: false, done: offset === null, paused: false });
       } catch (error) {
         if (mine === generation) set({ loading: false, error });
       }

@@ -220,6 +220,15 @@ export function DataView({ state, empty, variant = 'rows', retryAfter = 30, onRe
   }
 }
 
+/** A list that has read several pages with nothing to show, while Spotify has more. */
+export function NothingYet({ onMore }: { onMore: () => void }) {
+  return <div className="state-msg">
+    <p className="state-title">nothing found yet</p>
+    <p className="state-body">Spotify has more results, but the first ones had nothing to show.</p>
+    <button type="button" className="text-link" onClick={onMore}>keep looking</button>
+  </div>;
+}
+
 /* ---------- search box ---------- */
 
 /** `status` is read out by screen readers and not shown, for example what a search found. */

@@ -66,19 +66,37 @@ describe('createPager', () => {
     expect(pager.get().error).toBeUndefined();
   });
 
-  it('reads past pages with nothing to show, and stops after five in a row', async () => {
-    const pages = [[], [], ['a']];
-    const pager = createPager(async (offset) => ({ items: pages[offset] ?? [], next: offset + 1 }));
-    await pager.loadMore();
-    expect(pager.get()).toMatchObject({ items: ['a'], loading: false, done: false });
-
+  it('asks for one page at a time, also past pages with nothing to show, up to the real end', async () => {
+    // a playlist: a song, 300 local files (six pages with nothing to show), then another song
+    const pages = [['a'], [], [], [], [], [], [], ['b']];
     let calls = 0;
-    const empty = createPager<string>(async (offset) => {
+    const pager = createPager(async (offset) => {
       calls += 1;
-      return { items: [], next: offset + 1 };
+      return { items: pages[offset]!, next: offset + 1 < pages.length ? offset + 1 : null };
     });
-    await empty.loadMore();
-    expect(calls).toBe(5);
-    expect(empty.get()).toMatchObject({ items: [], loading: false, done: true });
+    await pager.loadMore();
+    await pager.loadMore();
+    expect(calls).toBe(2); // a list nobody looks at stops here
+    expect(pager.get()).toMatchObject({ items: ['a'], loading: false, done: false });
+    while (!pager.get().done) await pager.loadMore();
+    expect(pager.get()).toMatchObject({ items: ['a', 'b'], paused: false });
+  });
+
+  it('pauses after a set number of pages in a row with nothing to show, and goes on when asked', async () => {
+    const pager = createPager(async (offset) => ({ items: offset === 6 ? ['late'] : [], next: offset + 1 }), { pauseAfter: 5 });
+    for (let i = 0; i < 4; i += 1) await pager.loadMore();
+    expect(pager.get().paused).toBe(false);
+    await pager.loadMore();
+    expect(pager.get()).toMatchObject({ items: [], done: false, paused: true });
+    await pager.loadMore();
+    expect(pager.get().paused).toBe(false);
+    await pager.loadMore();
+    expect(pager.get()).toMatchObject({ items: ['late'], done: false, paused: false });
+  });
+
+  it('ends when a page points at itself', async () => {
+    const pager = createPager<string>(async (offset) => ({ items: [], next: offset }));
+    await pager.loadMore();
+    expect(pager.get().done).toBe(true);
   });
 });

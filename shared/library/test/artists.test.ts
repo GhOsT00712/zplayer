@@ -27,7 +27,7 @@ describe("an artist's releases", () => {
   it('goes straight on to the singles when there are no albums', async () => {
     spotify.releases.set('x', releases(2, 'single'));
     const list = createPager((cursor) => library.artistReleases('x', cursor));
-    await list.loadMore();
+    while (!list.get().done) await list.loadMore();
     expect(list.get()).toMatchObject({ items: [{ id: 'single0' }, { id: 'single1' }], done: true });
   });
 });

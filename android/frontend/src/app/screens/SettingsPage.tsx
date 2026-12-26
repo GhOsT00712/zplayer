@@ -6,6 +6,21 @@ import { isIos } from '../../platform/ios';
 import { Choices, Swatches } from '../../phone/Choices';
 import type { Ctx } from './common';
 
+function ConnectAgain({ onReconnect }: { onReconnect: () => Promise<unknown> }) {
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  const connect = () => {
+    setBusy(true);
+    setError('');
+    void onReconnect().catch(failure => setError(messageOf(failure))).finally(() => setBusy(false));
+  };
+  return <>
+    <p>New music on home goes by what you like and play in ZPLAYER. Connect again to include what you play elsewhere in Spotify.</p>
+    {error && <p role="alert">{error}</p>}
+    <p><button type="button" className="text-link" disabled={busy} onClick={connect}>{busy ? 'waiting for the browser…' : 'connect again'}</button></p>
+  </>;
+}
+
 export function SettingsPage({ ctx }: { ctx: Ctx }) {
   const [pairing, setPairing] = useState(false);
   const [message, setMessage] = useState('');
@@ -52,6 +67,7 @@ export function SettingsPage({ ctx }: { ctx: Ctx }) {
     </Section>}
     <Section title="account">
       <p>Signed in to Spotify as {ctx.account?.name ?? 'your account'}.</p>
+      {ctx.reconnect && <ConnectAgain onReconnect={ctx.reconnect} />}
       <ConfirmButton label="sign out" onConfirm={ctx.signOut} />
     </Section>
     <Section title="diagnostics">

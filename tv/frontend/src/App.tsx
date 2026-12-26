@@ -42,7 +42,7 @@ export function App({ target }: { target: { id?: string } }) {
     cancel();
     return true;
   }, () => {}, !signedIn);
-  if (signedIn) return <Player target={target} prefs={prefs} sync={sync} signOut={account.signOut} />;
+  if (account.status.kind === 'signed-in') return <Player topArtists={account.status.topArtists} target={target} prefs={prefs} sync={sync} signOut={account.signOut} />;
   if (account.status.kind === 'loading') return <main className="pair">starting zplayer…</main>;
   return <main className="pair">
     <div>
@@ -59,7 +59,8 @@ export function App({ target }: { target: { id?: string } }) {
   </main>;
 }
 
-function Player({ target, prefs, sync, signOut }: {
+function Player({ topArtists, target, prefs, sync, signOut }: {
+  topArtists: boolean;
   target: { id?: string }; prefs: Ctx['prefs']; sync: Ctx['sync']; signOut: () => Promise<void>;
 }) {
   const { transport, engine } = useLibraryContext();
@@ -201,6 +202,7 @@ function Player({ target, prefs, sync, signOut }: {
     </Section>
     <Section title="account">
       <p>Signing out needs your phone to connect this TV again.</p>
+      {!topArtists && <p>To let new music include what you play elsewhere in Spotify, update ZPLAYER on your phone first, then sign out here and connect again.</p>}
       <ConfirmButton label="sign out" disabled={busy} onConfirm={() => action(async () => {
         await signOut();
         localStorage.removeItem(destination);

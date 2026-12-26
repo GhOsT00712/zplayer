@@ -5,8 +5,8 @@ mod clipboard;
 mod origin;
 
 use auth::{
-    auth_login, auth_logout, auth_restore, auth_scopes, auth_settings, open_spotify_dashboard, spotify_api,
-    spotify_open_source, spotify_sdk_token,
+    auth_client_id, auth_login, auth_logout, auth_restore, auth_scopes, auth_settings, open_spotify_dashboard,
+    spotify_api, spotify_open_source, spotify_sdk_token,
 };
 use clipboard::clipboard_text;
 use origin::{allow_navigation, loopback_bootstrap};
@@ -26,6 +26,7 @@ fn main() {
             auth_settings,
             auth_restore,
             auth_scopes,
+            auth_client_id,
             auth_login,
             auth_logout,
             spotify_sdk_token,

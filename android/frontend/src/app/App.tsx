@@ -122,7 +122,8 @@ export function App({ runtime }: { runtime: Runtime }) {
     let live = true;
     void fetchAccount(transport).then(me => { if (live) setAccountName(me.name); }, () => {});
     return () => { live = false; };
-  }, [signedIn, transport]);
+    // the status changes when they connect again, which can be with another account
+  }, [signedIn, account.status, transport]);
 
   useEffect(() => { document.documentElement.classList.toggle('sim-bars', simulateBars); }, []);
 
@@ -315,6 +316,8 @@ export function App({ runtime }: { runtime: Runtime }) {
     </>;
   }
 
+  /** Offered while this sign-in lacks the top-artists permission. */
+  const reconnect = account.status.kind === 'signed-in' && !account.status.topArtists ? account.reconnect : undefined;
   const page = (route: RouteName, ctx: Ctx) => {
     switch (route.kind) {
       case 'home': return <HomePage ctx={ctx} />;
@@ -338,7 +341,7 @@ export function App({ runtime }: { runtime: Runtime }) {
       {stack.map((entry, i) => {
         const top = i === stack.length - 1;
         const ctx: Ctx = {
-          engine, open, back, openNow: () => openNow(), inputEnabled: top && !nowOpen && !locked, prefs, signOut,
+          engine, open, back, openNow: () => openNow(), inputEnabled: top && !nowOpen && !locked, prefs, signOut, reconnect: reconnect && (() => reconnect().then(sync.refresh)),
           account: accountName ? { name: accountName } : undefined, remote: remoteState, sync, playingId: song?.id, run,
         };
         return <Route key={entry.key} visible={top}>{page(entry.route, ctx)}</Route>;

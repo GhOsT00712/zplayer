@@ -21,6 +21,8 @@ export interface Ctx {
   inputEnabled: boolean;
   prefs: ReturnType<typeof usePrefs>;
   signOut: () => void;
+  /** Asks Spotify for the newer permission; missing when this sign-in already has it. */
+  reconnect?: () => Promise<unknown>;
   account?: { name: string };
   /** The Spotify app connection inside the Android app. */
   remote?: RemoteSnapshot;

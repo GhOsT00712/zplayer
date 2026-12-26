@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { messageOf } from '@zplayer/library';
 import { ConfirmButton, DataView, List, Row, Section, TextPage, ThemeSwitch, type DataState } from '@zplayer/theme';
 import type { AppDevice } from '../../playback/sdkEngine';
 import type { Ctx as SharedCtx } from '@zplayer/desktop-ui/screens/common';
@@ -42,11 +43,28 @@ function PlaybackDevices({ ctx }: { ctx: Ctx }) {
   </>;
 }
 
-export function SettingsPage({ ctx, onSignOut }: { ctx: Ctx; onSignOut: () => Promise<void> }) {
+/** Not `ctx.action`: that would lock the player for as long as the browser page is open. */
+function ConnectAgain({ onReconnect }: { onReconnect: () => Promise<unknown> }) {
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  const connect = () => {
+    setBusy(true);
+    setError('');
+    void onReconnect().catch(failure => setError(messageOf(failure))).finally(() => setBusy(false));
+  };
+  return <>
+    <p>New music on the start page goes by what you like and play in ZPLAYER. Connect again to include what you play elsewhere in Spotify. Music playing here stops when it connects.</p>
+    {error && <p role="alert">{error}</p>}
+    <p><button type="button" className="text-link" disabled={busy} onClick={connect}>{busy ? 'waiting for the browser…' : 'connect again'}</button></p>
+  </>;
+}
+
+export function SettingsPage({ ctx, onSignOut, onReconnect }: { ctx: Ctx; onSignOut: () => Promise<void>; onReconnect?: () => Promise<unknown> }) {
   const { snapshot, sync } = ctx;
   return <TextPage onBack={ctx.back} title="settings">
     <Section title="account">
       <p>Signed in to Spotify as {snapshot.account?.name ?? 'your account'}.</p>
+      {onReconnect && <ConnectAgain onReconnect={onReconnect} />}
       <ConfirmButton label="sign out" disabled={ctx.busy} onConfirm={() => ctx.action(onSignOut)} />
     </Section>
     <Section title="library">

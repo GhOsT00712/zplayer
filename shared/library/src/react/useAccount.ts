@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
-import { missingScopes } from '../core/spotify/me';
-import { messageOf, type Failure } from '../core/model';
+import { missingScopes, TOP_SCOPE } from '../core/spotify/me';
+import { messageOf } from '../core/model';
+import { connect, RefusedError } from './connect';
 import { useLibraryContext } from './LibraryProvider';
 
 export type AccountStatus =
@@ -8,7 +9,8 @@ export type AccountStatus =
   /** `cause` is the raw error, so a sign-in screen can turn it into a setup fix (explainSignInError). */
   | { kind: 'signed-out'; error?: string; cause?: unknown }
   | { kind: 'reconnect'; missing: string[] }
-  | { kind: 'signed-in' };
+  /** `topArtists`: this sign-in also lets new music use what they play elsewhere in Spotify. */
+  | { kind: 'signed-in'; topArtists: boolean };
 
 /**
  * Sign-in state. Users signed in before `user-library-modify` existed get `reconnect`: the app asks
@@ -26,8 +28,9 @@ export function useAccount() {
   const check = useCallback(async () => {
     try {
       if (!(await auth.restore())) return setStatus({ kind: 'signed-out' });
-      const missing = missingScopes(await auth.scopes());
-      setStatus(missing.length ? { kind: 'reconnect', missing } : { kind: 'signed-in' });
+      const granted = await auth.scopes();
+      const missing = missingScopes(granted);
+      setStatus(missing.length ? { kind: 'reconnect', missing } : { kind: 'signed-in', topArtists: granted.includes(TOP_SCOPE) });
     } catch (error) {
       setStatus({ kind: 'signed-out', error: messageOf(error), cause: error });
     }
@@ -39,19 +42,10 @@ export function useAccount() {
     async (clientId: string) => {
       setBusy(true);
       try {
-        await auth.signIn(clientId);
-        try {
-          await transport.call('/me');
-        } catch (error) {
-          // Spotify refuses accounts the developer app doesn't list: undo the sign-in and say why.
-          // Anything else (a dropped connection) doesn't mean the setup is wrong, so carry on.
-          if ((error as Partial<Failure> | undefined)?.status === 403) {
-            await auth.signOut().catch(() => {});
-            throw error;
-          }
-        }
+        await connect(auth, transport, clientId);
         await check();
-      } catch (error) {
+      } catch (failure) {
+        const error = failure instanceof RefusedError ? failure.reason : failure;
         setStatus({ kind: 'signed-out', error: messageOf(error), cause: error });
       } finally {
         setBusy(false);
@@ -60,11 +54,27 @@ export function useAccount() {
     [auth, transport, check],
   );
 
+  /**
+   * Signs in again to grant newer permissions, without signing out first: cancelling it leaves the
+   * current sign-in working. The TV doesn't offer it: it signs in through the phone.
+   */
+  const reconnect = useCallback(async () => {
+    const clientId = await auth.clientId?.();
+    if (!clientId) throw new Error('Sign out, then connect again.');
+    try {
+      await connect(auth, transport, clientId);
+    } catch (failure) {
+      if (failure instanceof RefusedError) return setStatus({ kind: 'signed-out', error: messageOf(failure.reason), cause: failure.reason });
+      throw failure;
+    }
+    await check();
+  }, [auth, transport, check]);
+
   const signOut = useCallback(async () => {
     await auth.signOut();
     setStatus({ kind: 'signed-out' });
   }, [auth]);
 
-  return { status, busy, signIn, signOut, settings: auth.settings,
+  return { status, busy, signIn, signOut, reconnect: auth.clientId ? reconnect : undefined, settings: auth.settings,
     openDashboard: auth.openDashboard ? () => auth.openDashboard!() : undefined };
 }

@@ -202,6 +202,8 @@ export function App({ engine, environment }: { engine: SdkEngine & PlaybackEngin
     </Shell>{windowControls}</>;
   }
 
+  /** Offered while this sign-in lacks the top-artists permission. */
+  const reconnect = account.status.kind === 'signed-in' && !account.status.topArtists ? account.reconnect : undefined;
   const controlsDisabled = snapshot.mode === 'starting';
   const guarded = (task: () => Promise<unknown>) => () => { if (!controlsDisabled) action(task); };
   const controls: PlayerControls = {
@@ -252,7 +254,8 @@ export function App({ engine, environment }: { engine: SdkEngine & PlaybackEngin
       case 'music': return <MusicHub ctx={ctx} pivot={route.pivot} />;
       case 'search': return <SearchHub ctx={ctx} />;
       case 'new-music': return <NewMusicHub ctx={ctx} />;
-      case 'settings': return <SettingsPage ctx={{ ...ctx, engine, snapshot }} onSignOut={account.signOut} />;
+      case 'settings': return <SettingsPage ctx={{ ...ctx, engine, snapshot }} onSignOut={account.signOut}
+        onReconnect={reconnect && (() => reconnect().then(sync.refresh))} />;
       case 'diagnostics': return <DiagnosticsPage snapshot={snapshot} environment={environment} onBack={back} />;
       case 'album': return <AlbumPage ctx={ctx} id={route.id} name={route.name} artwork={route.artwork} />;
       case 'artist': return <ArtistPage ctx={ctx} id={route.id} name={route.name} />;

@@ -11,6 +11,8 @@ export interface AuthPort {
   signOut(): Promise<void>;
   /** Scopes Spotify granted to the saved sign-in. */
   scopes(): Promise<string[]>;
+  /** The Client ID of the saved sign-in, to connect again with. */
+  clientId?(): Promise<string | null>;
   /** Opens the Spotify Developer Dashboard in the system browser (guided setup). */
   openDashboard?(): Promise<void>;
 }

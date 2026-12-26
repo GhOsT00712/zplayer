@@ -26,6 +26,8 @@ Use the scanner in ZPLAYER. No PC or ADB connection is needed for pairing. The [
 
 The QR code expires after five minutes. Back cancels it. The TV generates its own PKCE verifier. The phone uses the existing registered callback and sends the authorization code over a local TLS socket pinned to the QR certificate fingerprint. The TV exchanges the code and stores the refresh credential encrypted with an Android Keystore key. No hosted pairing server is required.
 
+The phone decides which Spotify permissions the TV gets. After an update that adds one, update the phone app first, then sign out on the TV and pair again.
+
 ## Remote
 
 Use the D-pad to move, OK to activate and Back to dismiss a layer or leave home. Right on a song focuses its heart. Left and Right on a seek bar move ten seconds. The full-screen mosaic hides controls after five seconds. Media keys control playback and volume keys stay with Android.

@@ -131,6 +131,12 @@ pub async fn auth_scopes(auth: State<'_, Auth>) -> Result<Vec<String>, Failure> 
     auth.granted_scopes().await
 }
 
+/// The Client ID of the saved sign-in, so connecting again doesn't ask for it.
+#[tauri::command]
+pub async fn auth_client_id(auth: State<'_, Auth>) -> Result<Option<String>, Failure> {
+    auth.client_id().await
+}
+
 #[tauri::command]
 pub async fn auth_login(
     app: AppHandle,

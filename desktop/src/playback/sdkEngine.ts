@@ -145,6 +145,10 @@ export class SdkEngine implements PlaybackEngine {
     return invoke('auth_settings');
   }
 
+  clientId(): Promise<string | null> {
+    return invoke('auth_client_id');
+  }
+
   scopes(): Promise<string[]> {
     return invoke('auth_scopes');
   }

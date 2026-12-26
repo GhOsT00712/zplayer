@@ -72,3 +72,28 @@ describe('a playlist found in search', () => {
     expect(playlistRefused(undefined)).toBe(false);
   });
 });
+
+describe('library.search', () => {
+  const open = async (name: string) => (await createLibrary({ transport: spotify, db: await openLibraryDb(name) })).search('hit');
+  const firstPages = ({ songs, albums, playlists, artists }: Awaited<ReturnType<typeof open>>) => [songs(), albums(), playlists(), artists()];
+
+  it('fills all four lists with one request, then pages one type at a time', async () => {
+    spotify.liked = Array.from({ length: 25 }, (_, i) => song(`hit${i}`));
+    const results = await open('search-1');
+    const [songs] = await Promise.all(firstPages(results));
+    expect(spotify.calls).toHaveLength(1);
+    expect([songs!.items.length, songs!.next]).toEqual([10, 10]);
+    expect((await results.songs(20)).next).toBeNull();
+    await results.artists(10);
+    expect([sent(1).get('type'), sent(2).get('type')]).toEqual(['track', 'artist']);
+  });
+
+  it('asks again once, for all four lists, after a failure', async () => {
+    const results = await open('search-2');
+    spotify.failOn = () => ({ status: 500, message: 'down' });
+    await Promise.all(firstPages(results).map((page) => expect(page).rejects.toMatchObject({ status: 500 })));
+    spotify.failOn = undefined;
+    await Promise.all(firstPages(results));
+    expect(spotify.calls).toHaveLength(2);
+  });
+});

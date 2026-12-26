@@ -3,7 +3,7 @@ import type { Transport } from '../transport';
 import { refreshNewMusic, type NewMusicOptions } from '../sync/refreshNewMusic';
 import { loadNewMusic } from '../store/newMusic';
 import { newMusicView } from './newMusic';
-import { searchSongs } from '../spotify/search';
+import { createSearch } from './search';
 import { fetchArtistReleases, fetchSongArtist } from '../spotify/artists';
 import { fetchPlaylistSongs } from '../spotify/playlists';
 import { likedIds } from '../store/songs';
@@ -57,7 +57,8 @@ export async function createLibrary({ transport, db }: LibraryOptions) {
       const page = await fetchPlaylistSongs(transport, id, offset);
       return { items: page.items.map((entry) => entry.song), next: page.next };
     },
-    search: (query: string, offset?: number) => searchSongs(transport, query, offset),
+    /** Songs, albums, playlists and artists on Spotify. Nothing it finds is added to the library. */
+    search: (query: string) => createSearch(transport, query),
     async like(song: Song) {
       await like(database, transport, song);
       changed();

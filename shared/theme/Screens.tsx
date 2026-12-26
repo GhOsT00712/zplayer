@@ -222,10 +222,13 @@ export function DataView({ state, empty, variant = 'rows', retryAfter = 30, onRe
 
 /* ---------- search box ---------- */
 
-export function SearchBox({ value, onChange, autoFocus }: { value: string; onChange: (value: string) => void; autoFocus?: boolean }) {
-  return <label className="search-box" data-no-swipe>
+/** `status` is read out by screen readers and not shown, for example what a search found. */
+export function SearchBox({ value, onChange, autoFocus, status }: { value: string; onChange: (value: string) => void; autoFocus?: boolean; status?: string }) {
+  return <><label className="search-box" data-no-swipe>
     <SearchIcon />
     <input type="search" value={value} placeholder="type to search" autoFocus={autoFocus} spellCheck={false}
       aria-label="Search" onChange={event => onChange(event.target.value)} />
-  </label>;
+  </label>
+    <p className="visually-hidden" role="status">{status}</p>
+  </>;
 }

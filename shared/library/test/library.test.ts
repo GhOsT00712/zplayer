@@ -233,18 +233,8 @@ describe('history', () => {
   });
 });
 
-describe('search and scopes', () => {
+describe('scopes', () => {
   beforeEach(fresh);
-
-  it('searches 10 per request with a next offset', async () => {
-    spotify.liked = Array.from({ length: 25 }, (_, i) => song(`hit${i}`));
-    const first = await library.search('hit');
-    expect(first.items).toHaveLength(10);
-    expect(first.next).toBe(10);
-    expect(spotify.calls.at(-1)).toContain('limit=10');
-    expect((await library.search('hit', 20)).next).toBeNull();
-    expect((await library.search('  ')).items).toEqual([]);
-  });
 
   it('never asks anyone to connect again for the top-artists permission', () => {
     expect([...REQUIRED_SCOPES]).not.toContain(TOP_SCOPE);

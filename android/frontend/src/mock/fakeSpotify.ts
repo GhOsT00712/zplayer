@@ -1,7 +1,7 @@
 // The browser preview's Spotify: the library's transport answering from the design mock's invented
 // library (../shared/data.ts), so the real screens and hooks run in a plain browser.
 import type { Method, Transport } from '@zplayer/library';
-import { albums, allSongs, devices as mockDevices, likedSongs, playlists, recentlyPlayed, topArtists, type MockPlaylist, type MockSong } from '../shared/data';
+import { albums, allSongs, devices as mockDevices, likedSongs, playlists, recentlyPlayed, searchLibrary, topArtists, type MockPlaylist, type MockSong } from '../shared/data';
 
 export const MOCK_ACCOUNT = { id: 'mock-user-01', display_name: 'Alex Rivera', product: 'premium' };
 
@@ -85,8 +85,20 @@ export class FakeSpotify implements Transport {
     const track = /^\/tracks\/([^/]+)$/.exec(url.pathname);
     if (track) return raw(byId.get(track[1]!) ?? allSongs[0]!) as T;
     if (url.pathname === '/search') {
-      const q = (url.searchParams.get('q') ?? '').toLowerCase();
-      return { tracks: page(allSongs.filter(s => s.title.toLowerCase().includes(q) || s.artist.toLowerCase().includes(q)).map(s => raw(s))) } as T;
+      const types = (url.searchParams.get('type') ?? '').split(',');
+      const found = searchLibrary(url.searchParams.get('q') ?? '');
+      return {
+        ...(types.includes('track') && { tracks: page(found.songs.map(s => raw(s))) }),
+        ...(types.includes('album') && { albums: page(found.albums.map(a => ({
+          id: a.id, name: a.title, album_type: a.kind, release_date: String(a.year), release_date_precision: 'year',
+          images: [{ url: a.art, width: 300 }], artists: [{ id: a.artist.id, name: a.artist.name }],
+        }))) }),
+        // Spotify's playlist results can hold nulls
+        ...(types.includes('playlist') && { playlists: page([null, ...found.playlists.map(rawPlaylist)]) }),
+        ...(types.includes('artist') && { artists: page(found.artists.map(a => ({
+          id: a.id, name: a.name, images: a.image ? [{ url: a.image, width: 300 }] : [],
+        }))) }),
+      } as T;
     }
     if (url.pathname === '/me/player/recently-played') {
       const now = Date.parse('2026-11-22T12:00:00Z');

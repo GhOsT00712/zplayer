@@ -16,7 +16,7 @@ type Direction = 'next' | 'prev';
  * pivot headers, and one content pane. Switch pivots with header clicks, arrow keys,
  * Ctrl+Tab, horizontal wheel / trackpad swipe, or click-and-drag.
  */
-export function Hub({ title, items, initial = 0, brand, actions, background, footer, inputEnabled = true, onBack, subheader, onPivot, onEdge, plain }: {
+export function Hub({ title, items, initial = 0, brand, actions, background, footer, inputEnabled = true, onBack, subheader, onPivot, onEdge, plain, keepHeaders }: {
   title: string;
   items: PivotItem[];
   initial?: number;
@@ -39,7 +39,10 @@ export function Hub({ title, items, initial = 0, brand, actions, background, foo
   onEdge?: (delta: 1 | -1) => void;
   /** The app's own menu already lists the pivots: the big title names the current one and the headers go. */
   plain?: boolean;
+  /** With `plain`: these pivots are not in the app's menu (search), so the title keeps its word and the headers stay. */
+  keepHeaders?: boolean;
 }) {
+  const bare = plain && !keepHeaders;
   const [active, setActive] = useState(initial);
   const [direction, setDirection] = useState<Direction>('next');
   const [seq, setSeq] = useState(0);
@@ -51,8 +54,8 @@ export function Hub({ title, items, initial = 0, brand, actions, background, foo
   useLayoutEffect(() => {
     if (!refocus.current) return;
     refocus.current = false;
-    rootRef.current?.querySelector<HTMLElement>(plain ? '.pivot-pane' : '.pivot-header[aria-selected="true"]')?.focus({ preventScroll: true });
-  }, [seq, plain]);
+    rootRef.current?.querySelector<HTMLElement>(bare ? '.pivot-pane' : '.pivot-header[aria-selected="true"]')?.focus({ preventScroll: true });
+  }, [seq, bare]);
 
   const goTo = useCallback((index: number, dir: Direction) => {
     noteFocus();
@@ -112,16 +115,16 @@ export function Hub({ title, items, initial = 0, brand, actions, background, foo
         {actions}
       </div>
       <h1 className="hub-title" style={titleStyle}>
-        <span ref={wordRef}>{plain ? item.label : title}</span>
+        <span ref={wordRef}>{bare ? item.label : title}</span>
         <i className="hub-title-probe" ref={probeRef} aria-hidden="true" />
       </h1>
       {subheader && <div className="hub-sub">{subheader}</div>}
     </header>
-    {!plain && <PivotStrip items={items} active={active} direction={direction} seq={seq}
+    {!bare && <PivotStrip items={items} active={active} direction={direction} seq={seq} loop={!onEdge}
       onSelect={index => index !== active && goTo(index, 'next')} />}
     <div className="pivot-viewport">
       <section key={`${item.id}-${seq}`} className={`pivot-pane enter-${direction}`}
-        {...plain ? { role: 'region', 'aria-label': item.label, tabIndex: -1 } : { role: 'tabpanel', id: `pane-${item.id}`, 'aria-labelledby': `tab-${item.id}` }}>
+        {...bare ? { role: 'region', 'aria-label': item.label, tabIndex: -1 } : { role: 'tabpanel', id: `pane-${item.id}`, 'aria-labelledby': `tab-${item.id}` }}>
         {item.render()}
       </section>
     </div>
@@ -129,15 +132,16 @@ export function Hub({ title, items, initial = 0, brand, actions, background, foo
   </div>;
 }
 
-/** Headers loop: the active one is always first, the rest follow in order. */
-export function PivotStrip({ items, active, direction, seq, onSelect }: {
+/** Headers loop: the active one is always first, the rest follow in order. Where stepping doesn't loop, they stay put. */
+export function PivotStrip({ items, active, direction, seq, loop = true, onSelect }: {
   items: PivotItem[];
   active: number;
   direction: Direction;
   seq: number;
+  loop?: boolean;
   onSelect: (index: number) => void;
 }) {
-  const ordered = items.map((_, i) => (active + i) % items.length);
+  const ordered = items.map((_, i) => loop ? (active + i) % items.length : i);
   return <div key={seq} className={`pivot-strip enter-${direction}`} role="tablist">
     {ordered.map(index => {
       const pivot = items[index]!;

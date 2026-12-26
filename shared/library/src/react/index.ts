@@ -4,7 +4,7 @@ export { useLibrarySync } from './useLibrarySync';
 export { useInfiniteList, type InfiniteList } from './useInfiniteList';
 export { useSection, useSongs, useAlbums, useArtists, type SectionKind } from './useSection';
 export { useHistory } from './useHistory';
-export { useSearch, SEARCH_DEBOUNCE_MS } from './useSearch';
+export { useSearch, SEARCH_DEBOUNCE_MS, type SearchLists } from './useSearch';
 export { useLiked } from './useLiked';
 export { useLibraryValue, usePlaylists, useAlbum, useArtist, type Value } from './useLibraryValue';
 export { useNewMusic } from './useNewMusic';

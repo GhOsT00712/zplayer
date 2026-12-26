@@ -30,6 +30,7 @@ img { -webkit-user-drag: none; user-select: none; }
 .t-row { display: block; font: var(--w-light) var(--fs-row)/1.2 var(--font); }
 .t-row-lg { display: block; font: var(--w-light) var(--fs-row-lg)/1.15 var(--font); letter-spacing: -.01em; }
 .t-accent { color: var(--accent-text); }
+.visually-hidden { position: absolute; width: 1px; height: 1px; margin: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 /* overflow clips the bottoms of g, p and y: leave room for them without moving what follows */
 .truncate { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; padding-bottom: .15em; margin-bottom: -.15em; }
 

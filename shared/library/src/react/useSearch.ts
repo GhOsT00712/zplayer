@@ -1,23 +1,43 @@
-import { useCallback, useEffect, useState } from 'react';
-import type { Song } from '../core/model';
+import { useEffect, useMemo, useState } from 'react';
+import type { AlbumSummary, ArtistSummary, PlaylistSummary, Song } from '../core/model';
 import { useInfiniteList, type InfiniteList } from './useInfiniteList';
 import { useLibraryContext } from './LibraryProvider';
 
 export const SEARCH_DEBOUNCE_MS = 450;
 
-/** Spotify song search, 10 per request, next page on scroll. Typing waits 450 ms before searching. */
-export function useSearch(query: string): InfiniteList<Song> & { searching: boolean } {
-  const { library } = useLibraryContext();
-  const [settled, setSettled] = useState('');
-  useEffect(() => {
-    const timer = setTimeout(() => setSettled(query.trim()), SEARCH_DEBOUNCE_MS);
-    return () => clearTimeout(timer);
-  }, [query]);
+export interface SearchLists {
+  /** The query the lists answer. It trails the typed text by SEARCH_DEBOUNCE_MS. */
+  query: string;
+  songs: InfiniteList<Song>;
+  albums: InfiniteList<AlbumSummary>;
+  playlists: InfiniteList<PlaylistSummary>;
+  artists: InfiniteList<ArtistSummary>;
+}
 
-  const load = useCallback(
-    async (offset: number) => (library ? library.search(settled, offset) : { items: [], next: null }),
-    [library, settled],
-  );
-  const list = useInfiniteList(load, [library, settled], undefined, !!library && settled.length > 0);
-  return { ...list, searching: query.trim() !== settled };
+const nothing = { items: [], next: null };
+
+/**
+ * Spotify search for songs, albums, playlists and artists, 10 of each per page. One request fills all
+ * four lists, so call this above the pivots: switching between them keeps the query and asks for nothing.
+ */
+export function useSearch(text: string): SearchLists {
+  const { library } = useLibraryContext();
+  const [query, setQuery] = useState('');
+  useEffect(() => {
+    const timer = setTimeout(() => setQuery(text.trim()), SEARCH_DEBOUNCE_MS);
+    return () => clearTimeout(timer);
+  }, [text]);
+
+  const results = useMemo(() => (library && query ? library.search(query) : null), [library, query]);
+  const songs = useInfiniteList<Song>(async (offset) => results?.songs(offset) ?? nothing, [results], undefined, !!results);
+  const albums = useInfiniteList<AlbumSummary>(async (offset) => results?.albums(offset) ?? nothing, [results], undefined, !!results);
+  const playlists = useInfiniteList<PlaylistSummary>(async (offset) => results?.playlists(offset) ?? nothing, [results], undefined, !!results);
+  const artists = useInfiniteList<ArtistSummary>(async (offset) => results?.artists(offset) ?? nothing, [results], undefined, !!results);
+
+  // The four first pages fail together, so a retry on one brings back all of them.
+  const retryFirst = () => {
+    for (const list of [songs, albums, playlists, artists]) if (list.error && !list.items.length) list.retry();
+  };
+  const together = <T>(list: InfiniteList<T>) => (list.items.length ? list : { ...list, retry: retryFirst });
+  return { query, songs: together(songs), albums: together(albums), playlists: together(playlists), artists: together(artists) };
 }

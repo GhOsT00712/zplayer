@@ -44,6 +44,11 @@ const HOME: StackEntry[] = [{ key: 0, route: { kind: 'home' } }];
 const CLIENT_KEY = 'zplayer-android-client-id'; // not a secret: remembered so it isn't typed twice
 const noStatus = { subscribe: () => () => {}, getSnapshot: (): RemoteSnapshot | undefined => undefined };
 
+const playlistRoute = (index: number): RouteName => {
+  const { id, title, owner, count, art } = mockPlaylists[index]!;
+  return { kind: 'playlist', playlist: { id, title, owner, total: count, artwork: art, uri: `spotify:playlist:${id}` } };
+};
+
 const routeFor: Partial<Record<Screen, RouteName>> = {
   music: { kind: 'music', pivot: PIVOT.songs },
   'music-history': { kind: 'music', pivot: PIVOT.history },
@@ -54,8 +59,8 @@ const routeFor: Partial<Record<Screen, RouteName>> = {
   'new-music': { kind: 'new-music' },
   artist: { kind: 'artist', id: artists[0]!.id, name: artists[0]!.name },
   album: { kind: 'album', id: albums[0]!.id, name: albums[0]!.title, artwork: albums[0]!.art },
-  playlist: { kind: 'playlist', id: mockPlaylists[0]!.id, title: mockPlaylists[0]!.title },
-  'playlist-not-yours': { kind: 'playlist', id: mockPlaylists[6]!.id, title: mockPlaylists[6]!.title },
+  playlist: playlistRoute(0),
+  'playlist-not-yours': playlistRoute(7),
   devices: { kind: 'devices' },
   settings: { kind: 'settings' },
   diagnostics: { kind: 'diagnostics' },
@@ -65,7 +70,7 @@ function describe(route: RouteName) {
   switch (route.kind) {
     case 'artist': return `artist · ${route.name}`;
     case 'album': return `album · ${route.name}`;
-    case 'playlist': return `playlist · ${route.title}`;
+    case 'playlist': return `playlist · ${route.playlist.title}`;
     default: return route.kind;
   }
 }
@@ -329,7 +334,7 @@ export function App({ runtime }: { runtime: Runtime }) {
       case 'diagnostics': return <DiagnosticsPage ctx={ctx} />;
       case 'album': return <AlbumPage ctx={ctx} id={route.id} name={route.name} artwork={route.artwork} />;
       case 'artist': return <ArtistPage ctx={ctx} id={route.id} name={route.name} />;
-      case 'playlist': return <PlaylistPage ctx={ctx} id={route.id} title={route.title} />;
+      case 'playlist': return <PlaylistPage ctx={ctx} playlist={route.playlist} />;
     }
   };
 

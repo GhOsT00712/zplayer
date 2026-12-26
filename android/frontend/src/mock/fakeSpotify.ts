@@ -1,7 +1,7 @@
 // The browser preview's Spotify: the library's transport answering from the design mock's invented
 // library (../shared/data.ts), so the real screens and hooks run in a plain browser.
 import type { Method, Transport } from '@zplayer/library';
-import { albums, allSongs, devices as mockDevices, likedSongs, playlists, recentlyPlayed, topArtists, type MockSong } from '../shared/data';
+import { albums, allSongs, devices as mockDevices, likedSongs, playlists, recentlyPlayed, topArtists, type MockPlaylist, type MockSong } from '../shared/data';
 
 export const MOCK_ACCOUNT = { id: 'mock-user-01', display_name: 'Alex Rivera', product: 'premium' };
 
@@ -11,6 +11,16 @@ const raw = (song: MockSong, withAlbum = true) => ({
   artists: [{ id: song.album.artist.id, name: song.artist }],
   ...(withAlbum ? { album: { id: song.album.id, name: song.album.title, images: [{ url: song.album.art, width: 300 }] } } : {}),
 });
+
+const rawPlaylist = (p: MockPlaylist) => ({
+  id: p.id, uri: `spotify:playlist:${p.id}`, name: p.title, snapshot_id: 'v1', collaborative: false,
+  owner: { id: p.owned ? MOCK_ACCOUNT.id : 'someone-else', display_name: p.owner }, items: { total: p.count },
+  images: [{ url: p.art, width: 300 }],
+});
+
+/** Someone else's playlist lists its songs; Spotify's own refuses (undefined). The mock data has none for either. */
+export const songsOf = (p: MockPlaylist): MockSong[] | undefined =>
+  p.owned ? p.tracks : p.owner === 'Spotify' ? undefined : allSongs.slice(0, p.count);
 
 const byId = new Map(allSongs.map(song => [song.id, song]));
 
@@ -43,17 +53,14 @@ export class FakeSpotify implements Transport {
       return undefined as T;
     }
     if (url.pathname === '/me/playlists') {
-      return page(playlists.map(p => ({
-        id: p.id, uri: `spotify:playlist:${p.id}`, name: p.title, snapshot_id: 'v1', collaborative: false,
-        owner: { id: p.owned ? MOCK_ACCOUNT.id : 'someone-else', display_name: p.owner }, items: { total: p.count },
-        images: [{ url: p.art, width: 300 }],
-      }))) as T;
+      return page(playlists.map(rawPlaylist)) as T;
     }
     const items = /^\/playlists\/([^/]+)\/items$/.exec(url.pathname);
     if (items) {
       const playlist = playlists.find(p => p.id === items[1]);
-      if (!playlist?.owned) throw { status: 403, message: 'Forbidden' };
-      return page(playlist.tracks.map(song => ({ added_at: '2026-06-01T00:00:00Z', item: raw(song) }))) as T;
+      const songs = playlist && songsOf(playlist);
+      if (!songs) throw { status: 404, message: 'Resource not found' };
+      return page(songs.map(song => ({ added_at: '2026-06-01T00:00:00Z', item: raw(song) }))) as T;
     }
     const album = /^\/albums\/([^/]+)$/.exec(url.pathname);
     if (album) {

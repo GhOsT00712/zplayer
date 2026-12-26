@@ -1,4 +1,4 @@
-import type { Page, Playlist, Song } from '../model';
+import type { Failure, Page, Playlist, Song } from '../model';
 import type { Transport } from '../transport';
 import { isSong, mapPlaylist, mapSong, nextOffset, type RawPage, type RawPlaylist, type RawTrack } from './mappers';
 
@@ -15,7 +15,13 @@ export async function fetchPlaylists(transport: Transport, accountId: string, of
   };
 }
 
-/** Songs of one playlist. Spotify only allows this for playlists you own or collaborate on. */
+/** Spotify will not list this playlist's songs (404 for its own editorial ones), as opposed to a passing problem. */
+export function playlistRefused(error: unknown): boolean {
+  const status = (error as Partial<Failure> | undefined)?.status;
+  return status === 403 || status === 404;
+}
+
+/** Songs of one playlist. Spotify refuses its own editorial playlists and any it does not let you see. */
 export async function fetchPlaylistSongs(transport: Transport, id: string, offset = 0): Promise<Page<PlaylistSong>> {
   const page = await transport.call<RawPage<{ added_at?: string | null; item?: RawTrack | null; track?: RawTrack | null }>>(
     `/playlists/${encodeURIComponent(id)}/items?limit=${PLAYLIST_PAGE}&offset=${offset}`,

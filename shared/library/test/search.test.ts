@@ -1,6 +1,6 @@
 import 'fake-indexeddb/auto';
 import { beforeEach, describe, expect, it } from 'vitest';
-import { searchAlbums } from '../src/core';
+import { createLibrary, openLibraryDb, playlistRefused, searchAlbums } from '../src/core';
 import { searchAll, searchPlaylists } from '../src/core/spotify/search';
 import { FakeSpotify, song } from './fakeSpotify';
 
@@ -53,5 +53,22 @@ describe('search requests', () => {
   it('sends nothing for a blank query', async () => {
     expect(await searchAlbums(spotify, '  ')).toEqual({ items: [], next: null });
     expect(spotify.calls).toEqual([]);
+  });
+});
+
+describe('a playlist found in search', () => {
+  it('lists its songs when Spotify allows it, and never joins the library', async () => {
+    const library = await createLibrary({ transport: spotify, db: await openLibraryDb('found-playlist') });
+    spotify.publicPlaylists.set('theirs', [song('s1')]);
+    expect((await library.playlistSongs('theirs')).items.map((s) => s.id)).toEqual(['s1']);
+    await library.sync();
+    expect(await library.playlists()).toEqual([]);
+    expect((await library.songs()).items).toEqual([]);
+  });
+
+  it('tells a refusal from a passing problem', () => {
+    expect([403, 404].map((status) => playlistRefused({ status, message: '' }))).toEqual([true, true]);
+    expect([429, 500, null].map((status) => playlistRefused({ status, message: '' }))).toEqual([false, false, false]);
+    expect(playlistRefused(undefined)).toBe(false);
   });
 });

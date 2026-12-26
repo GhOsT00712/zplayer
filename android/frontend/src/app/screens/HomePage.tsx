@@ -34,7 +34,7 @@ export function HomePage({ ctx }: { ctx: Ctx }) {
   const newEmpty = newMusicEmpty(music, ctx.sync.error);
   const playlistTiles: HomeTile[] = (playlists.data ?? []).slice(0, 9).map((playlist, i) => ({
     key: playlist.id, label: playlist.title, art: playlist.artwork, big: i === 0,
-    onClick: () => ctx.open({ kind: 'playlist', id: playlist.id, title: playlist.title }),
+    onClick: () => ctx.open({ kind: 'playlist', playlist }),
   }));
   const historyTiles: HomeTile[] = entries.map(({ song }, i) => ({
     key: `h${i}`, label: `${song.title} · ${artistNames(song)}`, art: song.album.artwork,

@@ -1,7 +1,7 @@
 import type { AuthPort } from '@zplayer/library/react';
 import { REQUIRED_SCOPES, TOP_SCOPE, type Song } from '@zplayer/library';
 import { FakeEngine } from './fakeEngine';
-import { FakeSpotify, MOCK_ACCOUNT } from './fakeSpotify';
+import { FakeSpotify, MOCK_ACCOUNT, songsOf } from './fakeSpotify';
 import { albums, allSongs, playlists as mockPlaylists, type MockSong } from '../shared/data';
 
 const toSong = (song: MockSong): Song => ({
@@ -17,9 +17,9 @@ export function mockRuntime() {
   const engine = new FakeEngine({
     song: uri => byUri.get(uri),
     context: uri => {
-      const id = uri.split(':')[2];
-      const found = uri.startsWith('spotify:album:') ? albums.find(a => a.id === id)?.tracks
-        : mockPlaylists.find(p => p.id === id)?.tracks;
+      const [, kind, id] = uri.split(':');
+      const playlist = mockPlaylists.find(p => p.id === id);
+      const found = kind === 'album' ? albums.find(a => a.id === id)?.tracks : playlist && songsOf(playlist);
       return (found ?? []).map(toSong);
     },
   });

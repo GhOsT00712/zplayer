@@ -23,6 +23,8 @@ export class FakeSpotify implements Transport {
   playlists: { id: string; name: string; owner: string; collaborative?: boolean; snapshot: string; songs: FakeTrack[] }[] = [];
   albums = new Map<string, FakeTrack[]>();
   recent: { track: FakeTrack; at: string }[] = [];
+  /** Other people's playlists whose songs Spotify does list. */
+  publicPlaylists = new Map<string, FakeTrack[]>();
   /** What search finds besides songs, as Spotify sends it: playlist results can hold nulls. */
   foundAlbums: unknown[] = [];
   foundPlaylists: unknown[] = [];
@@ -71,6 +73,8 @@ export class FakeSpotify implements Transport {
     }
     const items = /^\/playlists\/([^/]+)\/items$/.exec(url.pathname);
     if (items) {
+      const open = this.publicPlaylists.get(items[1]!);
+      if (open) return page(open.map((t) => ({ item: track(t) })), url.pathname) as T;
       const playlist = this.playlists.find((p) => p.id === items[1])!;
       if (playlist.owner !== this.me && !playlist.collaborative) throw { status: 403, message: 'Forbidden' };
       const rows = [...playlist.songs.map((t) => ({ added_at: '2025-06-01T00:00:00Z', item: track(t) })), { item: { id: 'ep', name: 'Episode', type: 'episode', duration_ms: 1 } }, { item: null }];

@@ -13,6 +13,8 @@ export interface SyncDeps {
   db: IDBDatabase;
   /** Called as pages arrive so open sections can refresh. */
   onProgress?: () => void;
+  /** Another account signed in, so everything saved for the last one is gone. */
+  onWiped?: () => void;
 }
 
 let inFlight: Promise<void> | null = null;
@@ -21,13 +23,14 @@ let inFlight: Promise<void> | null = null;
  * First run and later runs, one at a time (all Development Mode apps share one request quota).
  * A different account signing in wipes the index first.
  */
-export function syncLibrary({ transport, db, onProgress }: SyncDeps): Promise<void> {
+export function syncLibrary({ transport, db, onProgress, onWiped }: SyncDeps): Promise<void> {
   if (inFlight) return inFlight;
   inFlight = (async () => {
     const account: Account = await fetchAccount(transport);
     if ((await getMeta<string>(db, 'accountId')) !== account.id) {
       await clearLibrary(db);
       await setMeta(db, 'accountId', account.id);
+      onWiped?.();
     }
     await syncLiked(transport, db, onProgress);
     await syncPlaylists(transport, db, account.id, onProgress);
@@ -39,6 +42,9 @@ export function syncLibrary({ transport, db, onProgress }: SyncDeps): Promise<vo
   });
   return inFlight;
 }
+
+/** Resolves when no sync is running, so background checks never compete with one. */
+export const syncIdle = async (): Promise<void> => { await inFlight?.catch(() => {}); };
 
 export const lastSyncedAt = (db: IDBDatabase) => getMeta<number>(db, 'lastSyncedAt');
 

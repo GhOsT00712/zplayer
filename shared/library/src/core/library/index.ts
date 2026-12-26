@@ -1,5 +1,8 @@
 import type { Song } from '../model';
 import type { Transport } from '../transport';
+import { refreshNewMusic, type NewMusicOptions } from '../sync/refreshNewMusic';
+import { loadNewMusic } from '../store/newMusic';
+import { newMusicView } from './newMusic';
 import { searchSongs } from '../spotify/search';
 import { fetchPlaylistSongs } from '../spotify/playlists';
 import { likedIds } from '../store/songs';
@@ -23,6 +26,10 @@ export async function createLibrary({ transport, db }: LibraryOptions) {
   const changed = () => listeners.forEach((listener) => listener());
   /** One merge at a time: two at once would both add the same plays. */
   let merging: Promise<void> | null = null;
+  /** Its own listeners: a new-music check must not make the song lists reload. */
+  const newMusicListeners = new Set<() => void>();
+  const newMusicChanged = () => newMusicListeners.forEach((listener) => listener());
+  let checking: Promise<void> = Promise.resolve();
 
   return {
     /** Called when the index changes (sync progress, like, history), so open sections can reload. */
@@ -30,7 +37,7 @@ export async function createLibrary({ transport, db }: LibraryOptions) {
       listeners.add(listener);
       return () => void listeners.delete(listener);
     },
-    sync: () => syncLibrary({ transport, db: database, onProgress: changed }),
+    sync: () => syncLibrary({ transport, db: database, onProgress: changed, onWiped: newMusicChanged }),
     lastSyncedAt: () => lastSyncedAt(database),
     songs: (offset?: number) => songsPage(database, offset),
     history: (offset?: number) => historyPage(database, offset),
@@ -63,6 +70,19 @@ export async function createLibrary({ transport, db }: LibraryOptions) {
         .then((added) => { if (added) changed(); })
         .finally(() => { merging = null; });
       return merging;
+    },
+    /** Recent releases by the user's artists, from what the last check saved. No requests. */
+    newMusic: async () => newMusicView(await loadNewMusic(database), Date.now()),
+    /** Checks artists that are due (once a day), one run after another. Never rejects. */
+    refreshNewMusic(options: NewMusicOptions) {
+      checking = checking.then(() => refreshNewMusic({
+        ...options, transport, db: database, onChange: newMusicChanged,
+      })).catch(() => {}); // the index was closed under it
+      return checking;
+    },
+    subscribeNewMusic(listener: () => void) {
+      newMusicListeners.add(listener);
+      return () => void newMusicListeners.delete(listener);
     },
     close: () => database.close(),
   };

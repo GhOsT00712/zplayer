@@ -51,6 +51,38 @@ function move(from: HTMLElement, key: string) {
 
 const panes = '.pivot-pane, .page-scroll, .text-page-scroll';
 
+/**
+ * Pressing retry, or the end of a rate limit, removes the button the remote is on. The focus then waits where
+ * the list is and moves to its first button, a row or another retry, instead of jumping to the top of the page.
+ */
+function keepPlace() {
+  let place: HTMLElement | null = null;
+  let above: HTMLElement | null = null;
+  const settle = () => {
+    if (!place?.offsetWidth) return false;
+    const target = above?.isConnected ? above : place.querySelector<HTMLElement>('button:enabled');
+    if (target) focus(target);
+    else {
+      place.tabIndex = -1;
+      place.focus({ preventScroll: true });
+    }
+    return true;
+  };
+  return {
+    note(el: HTMLElement) {
+      if (el === place) return;
+      const button = el.matches('.state-msg button, .loading-row button');
+      place = button ? el.closest<HTMLElement>('.section, .pivot-pane, .page-body') : null;
+      above = button ? el.closest('li')?.previousElementSibling?.querySelector<HTMLElement>('.row') ?? null : null;
+    },
+    /** The page changed: true when the lost focus was put back in its place. */
+    changed() {
+      const at = document.activeElement;
+      return (at === document.body || (!!at && at === place)) && settle();
+    },
+  };
+}
+
 /** Back in a scrolled list goes to its first row. True when it did, so the page stays open. */
 function toTop() {
   const el = document.activeElement;
@@ -99,15 +131,18 @@ export function useRemote(layer: string, back: () => boolean, media: (key: strin
   useLayoutEffect(() => {
     if (!enabled) return;
     const memory = saved.current;
+    const kept = keepPlace();
     const previous = memory.get(layer);
     const remember = () => {
       const el = document.activeElement;
-      if (el instanceof HTMLElement && el !== document.body) memory.set(layer, el);
+      if (!(el instanceof HTMLElement) || el === document.body) return;
+      memory.set(layer, el);
+      kept.note(el);
     };
     document.addEventListener('focusin', remember);
     const frame = requestAnimationFrame(() => focus(previous?.offsetWidth ? previous : primary()));
     const observer = new MutationObserver(() => {
-      if (document.activeElement === document.body) focus(primary());
+      if (!kept.changed() && document.activeElement === document.body) focus(primary());
     });
     observer.observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['disabled'] });
     return () => {

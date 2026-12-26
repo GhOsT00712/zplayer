@@ -79,7 +79,7 @@ const modeLabel = 'spotify app · this phone';
 
 export function App({ runtime }: { runtime: Runtime }) {
   const { engine, remote, fake } = runtime;
-  const { transport } = useLibraryContext();
+  const { transport, library } = useLibraryContext();
   const prefs = usePrefs();
   const account = useAccount();
   const [mockSignedIn, setSignedIn] = useState(true);
@@ -171,6 +171,21 @@ export function App({ runtime }: { runtime: Runtime }) {
     setQueueOpen(queue);
     setNowOpen(true);
   };
+
+  const nowShown = useRef(nowOpen);
+  nowShown.current = nowOpen;
+  const findingArtist = useRef(false);
+  /** The Spotify app can name an artist without an id: then Spotify is asked first, and now playing stays open until it answers. */
+  const openArtist = (of: Song) => run(async () => {
+    if (findingArtist.current) return;
+    findingArtist.current = true;
+    try {
+      const artist = await library?.songArtist(of);
+      if (!artist || !nowShown.current) return; // closed while Spotify was asked
+      setNowOpen(false);
+      open({ kind: 'artist', id: artist.id, name: artist.name, artwork: of.album.artwork });
+    } finally { findingArtist.current = false; }
+  });
 
   /** iPhone: the album wall opens from now playing, because iOS lets no app draw over its lock screen. */
   const openWall = () => { setNowOpen(false); setLocked(true); };
@@ -333,7 +348,7 @@ export function App({ runtime }: { runtime: Runtime }) {
       case 'settings': return <SettingsPage ctx={ctx} />;
       case 'diagnostics': return <DiagnosticsPage ctx={ctx} />;
       case 'album': return <AlbumPage ctx={ctx} id={route.id} name={route.name} artwork={route.artwork} />;
-      case 'artist': return <ArtistPage ctx={ctx} id={route.id} name={route.name} />;
+      case 'artist': return <ArtistPage ctx={ctx} id={route.id} name={route.name} artwork={route.artwork} />;
       case 'playlist': return <PlaylistPage ctx={ctx} playlist={route.playlist} />;
     }
   };
@@ -358,11 +373,7 @@ export function App({ runtime }: { runtime: Runtime }) {
       onClose={() => setNowOpen(false)} onPick={offset => run(() => engine.playUpcoming(offset))}
       onWall={isIos ? openWall : undefined}
       onDevices={() => { setNowOpen(false); open({ kind: 'devices' }); }}
-      onArtist={() => {
-        setNowOpen(false);
-        const artist = song?.artists[0];
-        if (artist && !artist.id.startsWith('name:')) open({ kind: 'artist', id: artist.id, name: artist.name });
-      }} />}
+      onArtist={song?.artists.length ? () => openArtist(song) : undefined} />}
     {toastText && !locked && <div className="zp-toast" role="status" onClick={() => { remote?.clearError(); setNotice(null); }}>{toastText}</div>}
     {locked && track && <LockScreen track={track} covers={covers.length ? covers : [track.art]} controls={controls}
       hint={isIos ? 'swipe up to close' : undefined}

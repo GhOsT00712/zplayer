@@ -255,7 +255,7 @@ function Player({ topArtists, target, prefs, sync, signOut }: {
       })}</Route>)}
     </Shell>
     {now && track && <NowPlaying track={track} background={portrait} controls={controls} onClose={back} onFullscreen={() => setFull(true)}
-      onArtist={artist && (() => { setNow(false); open({ kind: 'artist', id: artist.id, name: artist.name }); })} />}
+      onArtist={artist && (() => { setNow(false); open({ kind: 'artist', id: artist.id, name: artist.name, artwork: song?.album.artwork }); })} />}
     {full && track && <Mosaic track={track} controls={controls} onClose={closeFull} idleMs={5000} viewport={{ w: 1280, h: 720 }} expandedControls exitHint="Exit full screen" fullscreen={fullscreen}
       covers={covers} />}
     {notice && <p role="alert" className="notice">{notice}</p>}

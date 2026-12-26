@@ -19,7 +19,8 @@ export function mockRuntime() {
     context: uri => {
       const [, kind, id] = uri.split(':');
       const playlist = mockPlaylists.find(p => p.id === id);
-      const found = kind === 'album' ? albums.find(a => a.id === id)?.tracks : playlist && songsOf(playlist);
+      const found = kind === 'album' ? albums.find(a => a.id === id)?.tracks
+        : kind === 'artist' ? allSongs.filter(song => song.album.artist.id === id) : playlist && songsOf(playlist);
       return (found ?? []).map(toSong);
     },
   });

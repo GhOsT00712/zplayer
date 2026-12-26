@@ -11,7 +11,7 @@ export type RouteName =
   | { kind: 'settings' }
   | { kind: 'diagnostics' }
   | { kind: 'album'; id: string; name: string; artwork?: string }
-  | { kind: 'artist'; id: string; name: string }
+  | { kind: 'artist'; id: string; name: string; artwork?: string }
   | { kind: 'playlist'; playlist: PlaylistSummary };
 
 /** Runs one task at a time; its failure shows as a short notice. */

@@ -1,6 +1,6 @@
-import type { AlbumSummary, ArtistRef, Page } from '../model';
+import type { AlbumSummary, ArtistRef, Page, Song } from '../model';
 import type { Transport } from '../transport';
-import { mapAlbumSummary, nextOffset, type RawAlbum, type RawArtist, type RawPage } from './mappers';
+import { mapAlbumSummary, mapSong, nextOffset, type RawAlbum, type RawArtist, type RawPage, type RawTrack } from './mappers';
 
 export type TopRange = 'short_term' | 'medium_term';
 
@@ -53,4 +53,27 @@ export async function fetchReleasesSince(transport: Transport, artistId: string,
     }
   }
   return found;
+}
+
+/** Cursors from here on read singles: far above any number of albums. */
+const SINGLES = 1_000_000;
+
+/** An artist's albums, then their singles, as one list. Two requests, because Spotify documents no order for a mixed one. */
+export async function fetchArtistReleases(transport: Transport, artistId: string, cursor = 0): Promise<Page<AlbumSummary>> {
+  if (cursor < SINGLES) {
+    const albums = await fetchArtistAlbums(transport, artistId, 'album', cursor);
+    return { items: albums.items, next: albums.next ?? SINGLES };
+  }
+  const singles = await fetchArtistAlbums(transport, artistId, 'single', cursor - SINGLES);
+  return { items: singles.items, next: singles.next === null ? null : singles.next + SINGLES };
+}
+
+/** The Spotify app on a phone names artists without ids; those are kept as "name:...", which Spotify can't look up. */
+export const isNameOnly = (artistId: string) => artistId.startsWith('name:');
+
+/** A song's lead artist with an id. A name-only one is looked up by the song, because the app's names can be cut short. */
+export async function fetchSongArtist(transport: Transport, song: Song): Promise<ArtistRef | undefined> {
+  const lead = song.artists[0];
+  if (!lead || !isNameOnly(lead.id)) return lead;
+  return mapSong(await transport.call<RawTrack & { id: string }>(`/tracks/${encodeURIComponent(song.id)}`)).artists[0];
 }

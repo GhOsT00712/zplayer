@@ -12,5 +12,5 @@ export type RouteName =
   | { kind: 'settings' }
   | { kind: 'diagnostics' }
   | { kind: 'album'; id: string; name: string; artwork?: string }
-  | { kind: 'artist'; id: string; name: string }
+  | { kind: 'artist'; id: string; name: string; artwork?: string }
   | { kind: 'playlist'; playlist: PlaylistSummary };

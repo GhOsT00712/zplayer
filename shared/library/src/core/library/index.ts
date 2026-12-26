@@ -4,6 +4,7 @@ import { refreshNewMusic, type NewMusicOptions } from '../sync/refreshNewMusic';
 import { loadNewMusic } from '../store/newMusic';
 import { newMusicView } from './newMusic';
 import { searchSongs } from '../spotify/search';
+import { fetchArtistReleases, fetchSongArtist } from '../spotify/artists';
 import { fetchPlaylistSongs } from '../spotify/playlists';
 import { likedIds } from '../store/songs';
 import { allPlaylists } from '../store/playlists';
@@ -47,7 +48,11 @@ export async function createLibrary({ transport, db }: LibraryOptions) {
     playlists: async () => (await allPlaylists(database)).filter((playlist) => playlist.readable),
     likedIds: () => likedIds(database),
     album: (id: string) => albumPage(database, transport, id),
+    /** Your songs by one artist; undefined when you have none. */
     artist: (id: string) => artistPage(database, id),
+    /** What Spotify lists by any artist: albums, then singles. */
+    artistReleases: (id: string, cursor?: number) => fetchArtistReleases(transport, id, cursor),
+    songArtist: (song: Song) => fetchSongArtist(transport, song),
     playlistSongs: async (id: string, offset?: number) => {
       const page = await fetchPlaylistSongs(transport, id, offset);
       return { items: page.items.map((entry) => entry.song), next: page.next };

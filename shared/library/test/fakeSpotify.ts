@@ -113,6 +113,8 @@ export class FakeSpotify implements Transport {
       const range = url.searchParams.get('time_range') as 'short_term' | 'medium_term';
       return page(this.top[range].map((name) => ({ id: `ar-${name}`, name })), '/me/top/artists') as T;
     }
+    const found = /^\/tracks\/([^/]+)$/.exec(url.pathname);
+    if (found) return track(this.liked.find((t) => t.id === found[1])!) as T;
     if (url.pathname === '/search') {
       const q = url.searchParams.get('q')!.toLowerCase();
       const all = [...this.liked, ...this.playlists.flatMap((p) => p.songs)].filter((t) => t.name.toLowerCase().includes(q));

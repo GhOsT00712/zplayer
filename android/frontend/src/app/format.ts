@@ -1,4 +1,4 @@
-import { retryAfterSeconds, type NewMusic, type NewRelease, type Song } from '@zplayer/library';
+import { retryAfterSeconds, type AlbumSummary, type NewMusic, type NewRelease, type Song } from '@zplayer/library';
 import type { TrackInfo } from '@zplayer/theme';
 
 export const artistNames = (song: Pick<Song, 'artists'>) => song.artists.map(artist => artist.name).join(', ');
@@ -34,6 +34,10 @@ export function waitOf(error: unknown): number | undefined {
 /** "12 Dec", or "December 2026" when Spotify only gives the month. */
 export const releasedOn = ({ album, day }: NewRelease) => new Date(`${day}T00:00`).toLocaleDateString(undefined,
   album.releaseDate!.length < 10 ? { month: 'long', year: 'numeric' } : { day: 'numeric', month: 'short' });
+
+/** An album row's second line: "Amber Coast · single · 2024". Plain albums don't say so. */
+export const albumMeta = (album: AlbumSummary, withArtist = true) =>
+  [withArtist && artistNames(album), album.kind !== 'album' && album.kind, album.releaseDate?.slice(0, 4)].filter(Boolean).join(' · ');
 
 /** Why the new music list is empty; undefined while it is still loading. */
 export function newMusicEmpty(music: NewMusic | undefined, syncError?: string): string | undefined {

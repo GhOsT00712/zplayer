@@ -258,7 +258,7 @@ export function App({ engine, environment }: { engine: SdkEngine & PlaybackEngin
         onReconnect={reconnect && (() => reconnect().then(sync.refresh))} />;
       case 'diagnostics': return <DiagnosticsPage snapshot={snapshot} environment={environment} onBack={back} />;
       case 'album': return <AlbumPage ctx={ctx} id={route.id} name={route.name} artwork={route.artwork} />;
-      case 'artist': return <ArtistPage ctx={ctx} id={route.id} name={route.name} />;
+      case 'artist': return <ArtistPage ctx={ctx} id={route.id} name={route.name} artwork={route.artwork} />;
       case 'playlist': return <PlaylistPage ctx={ctx} playlist={route.playlist} />;
     }
   };
@@ -277,7 +277,7 @@ export function App({ engine, environment }: { engine: SdkEngine & PlaybackEngin
       })}
     </Shell>
     {nowOpen && track && <NowPlaying poster track={track} controls={controls} onClose={() => setNowOpen(false)}
-      onArtist={artist ? () => { setNowOpen(false); open({ kind: 'artist', id: artist.id, name: artist.name }); } : undefined}
+      onArtist={artist ? () => { setNowOpen(false); open({ kind: 'artist', id: artist.id, name: artist.name, artwork: song?.album.artwork }); } : undefined}
       onFullscreen={() => setFullOpen(true)} />}
     {fullOpen && track && <Mosaic track={track} covers={covers.length ? covers : [artOf(song?.album.artwork)]}
       controls={controls} onClose={closeFull} fullscreen={windowFullscreen} />}

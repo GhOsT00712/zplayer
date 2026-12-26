@@ -7,6 +7,7 @@ export { homeReleases } from './library/newMusic';
 export { fetchAccount, missingScopes, REQUIRED_SCOPES, TOP_SCOPE } from './spotify/me';
 export { SEARCH_PAGE, searchAlbums } from './spotify/search';
 export { playlistRefused } from './spotify/playlists';
+export { isNameOnly } from './spotify/artists';
 export * from './spotify/player';
 export { mapAlbumSummary, mapSong, isSong, type RawTrack } from './spotify/mappers';
 export { shouldSyncOnForeground } from './sync/syncLibrary';

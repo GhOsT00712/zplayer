@@ -52,6 +52,8 @@ pub struct Auth {
     /// Signing out: ends the attempt that holds `login`.
     ended: Notify,
     store: Arc<dyn CredentialStore>,
+    /// Held by each store call until it has finished, even when whoever asked for it is gone.
+    store_turn: Arc<Mutex<()>>,
     // Spotify's addresses; only tests point them elsewhere.
     token_url: String,
     account_url: String,
@@ -98,20 +100,27 @@ impl Auth {
             login: Mutex::default(),
             ended: Notify::new(),
             store,
+            store_turn: Arc::default(),
             token_url: TOKEN_ENDPOINT.to_owned(),
             account_url: ACCOUNT_URL.to_owned(),
             recheck_after: Duration::from_secs(2),
         }
     }
 
+    /// Runs one store call at a time. A call that has started can't be stopped, so when signing out drops
+    /// the work that was saving, the delete still waits for that save instead of being undone by it.
     async fn blocking<T: Send + 'static>(
         &self,
         work: impl FnOnce(Arc<dyn CredentialStore>) -> Result<T, Failure> + Send + 'static,
     ) -> Result<T, Failure> {
         let store = self.store.clone();
-        tokio::task::spawn_blocking(move || work(store))
-            .await
-            .map_err(|_| Failure::local("The credential store call was interrupted."))?
+        let turn = self.store_turn.clone().lock_owned().await;
+        tokio::task::spawn_blocking(move || {
+            let _turn = turn;
+            work(store)
+        })
+        .await
+        .map_err(|_| Failure::local("The credential store call was interrupted."))?
     }
 
     /// Runs `work` as the only open attempt; `busy` is the message when one is already open.
@@ -473,6 +482,49 @@ mod tests {
         assert_eq!(saved(&store), None);
         // and the next sign-in isn't blocked by the one that was ended
         assert_eq!(auth.sign_in("busy", async { Err(Failure::local("reached")) }).await.unwrap_err().message, "reached");
+    }
+
+    /// A store that takes a while to save, as a busy keychain can.
+    #[derive(Default)]
+    struct Slow {
+        kept: Memory,
+        saving: std::sync::atomic::AtomicBool,
+    }
+    impl CredentialStore for Slow {
+        fn read(&self) -> Result<Option<Credential>, Failure> {
+            self.kept.read()
+        }
+        fn save(&self, credential: &Credential) -> Result<(), Failure> {
+            self.saving.store(true, std::sync::atomic::Ordering::SeqCst);
+            std::thread::sleep(Duration::from_millis(150));
+            self.kept.save(credential)
+        }
+        fn delete(&self) -> Result<(), Failure> {
+            self.kept.delete()
+        }
+    }
+
+    #[tokio::test]
+    async fn signing_out_while_a_renewed_token_is_being_saved_leaves_nothing_saved() {
+        // the new account can't be checked, and the saved sign-in gets a renewed refresh token when asked
+        const RENEWED: (&str, &str) = ("200 OK", r#"{"access_token":"old-access","expires_in":3600,"refresh_token":"old-renewed"}"#);
+        let (mut auth, _) = auth(None, &[GRANTED, DOWN, DOWN, RENEWED]);
+        let store = Arc::new(Slow::default());
+        store.kept.save(&credential("old")).unwrap();
+        auth.store = store.clone();
+        let sign_out = async {
+            while !store.saving.load(std::sync::atomic::Ordering::SeqCst) {
+                tokio::time::sleep(Duration::from_millis(1)).await;
+            }
+            auth.logout().await
+        };
+        let both = async { tokio::join!(auth.sign_in("busy", async { Ok(approval()) }), sign_out) };
+        let (attempt, out) = tokio::time::timeout(Duration::from_secs(5), both).await.expect("sign-out hangs");
+        assert!(attempt.is_err());
+        out.unwrap();
+        tokio::time::sleep(Duration::from_millis(300)).await; // a save left behind would land by now
+        assert_eq!(saved(&store.kept), None);
+        assert_eq!(auth.access(None).await.unwrap(), None);
     }
 
     #[tokio::test]

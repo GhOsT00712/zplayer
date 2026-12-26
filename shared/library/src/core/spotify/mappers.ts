@@ -1,9 +1,17 @@
-import type { Playlist, Song } from '../model';
+import type { AlbumSummary, ArtistRef, Playlist, Song } from '../model';
 
 /* Loose shapes of what Spotify returns. Only the fields we read. */
 export interface RawImage { url: string; width?: number | null }
 export interface RawArtist { id?: string | null; name: string }
-export interface RawAlbum { id?: string | null; name: string; images?: RawImage[]; artists?: RawArtist[] }
+export interface RawAlbum {
+  id?: string | null;
+  name: string;
+  images?: RawImage[];
+  artists?: RawArtist[];
+  album_type?: AlbumSummary['kind'];
+  release_date?: string;
+  release_date_precision?: AlbumSummary['releasePrecision'];
+}
 export interface RawTrack {
   id?: string | null;
   uri?: string;
@@ -42,15 +50,16 @@ export function isSong(track: RawTrack | null | undefined): track is RawTrack & 
   return !!track && !!track.id && !track.is_local && (track.type === undefined || track.type === 'track');
 }
 
+const mapArtists = (artists: RawArtist[] = []): ArtistRef[] =>
+  artists.filter((artist): artist is RawArtist & { id: string } => !!artist.id).map(({ id, name }) => ({ id, name }));
+
 export function mapSong(track: RawTrack & { id: string }, fallbackAlbum?: RawAlbum): Song {
   const album = track.album ?? fallbackAlbum;
   return {
     id: track.id,
     uri: track.uri ?? `spotify:track:${track.id}`,
     title: track.name,
-    artists: (track.artists ?? [])
-      .filter((artist): artist is RawArtist & { id: string } => !!artist.id)
-      .map((artist) => ({ id: artist.id, name: artist.name })),
+    artists: mapArtists(track.artists),
     album: {
       id: album?.id ?? `unknown:${track.id}`,
       name: album?.name ?? 'Unknown album',
@@ -59,6 +68,19 @@ export function mapSong(track: RawTrack & { id: string }, fallbackAlbum?: RawAlb
     durationMs: track.duration_ms,
     trackNumber: track.track_number,
     discNumber: track.disc_number,
+  };
+}
+
+export function mapAlbumSummary(raw: RawAlbum & { id: string }): AlbumSummary {
+  const dated = !!raw.release_date && !raw.release_date.startsWith('0000'); // Spotify's "unknown"
+  return {
+    id: raw.id,
+    name: raw.name,
+    artwork: pickImage(raw.images),
+    artists: mapArtists(raw.artists),
+    kind: raw.album_type,
+    releaseDate: dated ? raw.release_date : undefined,
+    releasePrecision: dated ? raw.release_date_precision : undefined,
   };
 }
 

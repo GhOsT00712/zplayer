@@ -40,6 +40,18 @@ export interface Album {
   songCount: number;
 }
 
+/** An album as Spotify lists it (an artist's releases, search results): not tied to the user's songs. */
+export interface AlbumSummary {
+  id: string;
+  name: string;
+  artwork?: string;
+  artists: ArtistRef[];
+  kind?: 'album' | 'single' | 'compilation';
+  /** As precise as Spotify knows it: YYYY, YYYY-MM or YYYY-MM-DD. */
+  releaseDate?: string;
+  releasePrecision?: 'year' | 'month' | 'day';
+}
+
 export interface Artist {
   id: string;
   name: string;

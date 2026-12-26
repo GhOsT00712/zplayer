@@ -65,4 +65,20 @@ describe('createPager', () => {
     expect(pager.get().items).toHaveLength(20);
     expect(pager.get().error).toBeUndefined();
   });
+
+  it('reads past pages with nothing to show, and stops after five in a row', async () => {
+    const pages = [[], [], ['a']];
+    const pager = createPager(async (offset) => ({ items: pages[offset] ?? [], next: offset + 1 }));
+    await pager.loadMore();
+    expect(pager.get()).toMatchObject({ items: ['a'], loading: false, done: false });
+
+    let calls = 0;
+    const empty = createPager<string>(async (offset) => {
+      calls += 1;
+      return { items: [], next: offset + 1 };
+    });
+    await empty.loadMore();
+    expect(calls).toBe(5);
+    expect(empty.get()).toMatchObject({ items: [], loading: false, done: true });
+  });
 });

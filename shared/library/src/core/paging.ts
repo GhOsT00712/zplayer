@@ -8,6 +8,9 @@ export interface PagerState<T> {
   error?: unknown;
 }
 
+/** Pages in a row with nothing to show (nulls, episodes) that are read before the list counts as ended. */
+const MAX_EMPTY_PAGES = 5;
+
 /**
  * Infinite-list state without React: loads a page at a time, never two at once, and can reload while
  * keeping as many rows as were already on screen (so a sync refresh does not jump the scroll position).
@@ -27,10 +30,14 @@ export function createPager<T>(load: (offset: number) => Promise<Page<T>>) {
     const mine = generation;
     set({ loading: true, error: undefined });
     try {
-      const page = await load(next);
+      let page = await load(next);
+      for (let empty = 1; !page.items.length && page.next !== null && empty < MAX_EMPTY_PAGES; empty += 1) {
+        if (mine !== generation) return;
+        page = await load(page.next);
+      }
       if (mine !== generation) return;
-      next = page.next;
-      set({ items: [...state.items, ...page.items], loading: false, done: page.next === null });
+      next = page.items.length ? page.next : null;
+      set({ items: [...state.items, ...page.items], loading: false, done: next === null });
     } catch (error) {
       if (mine === generation) set({ loading: false, error });
     }

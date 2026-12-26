@@ -1,6 +1,7 @@
 import 'fake-indexeddb/auto';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createLibrary, openLibraryDb, type Library, type Method, type Transport } from '../src/core';
+import { AccountChanged } from '../src/core/sync/accountGuard';
 import { connectAgain, signIn } from '../src/react/connect';
 import type { AuthPort } from '../src/react/LibraryProvider';
 import { syncAndCheck } from '../src/react/useLibrarySync';
@@ -224,5 +225,48 @@ describe('what follows a sync', () => {
     await done.catch(() => {});
     await settle();
     expect(checked()).toEqual([]);
+  });
+});
+
+describe('a long wait during a library sync', () => {
+  const setup = async (seconds: number) => {
+    const spotify = new FakeSpotify();
+    spotify.liked = [song('x')];
+    let once = true;
+    spotify.failOn = (path) => {
+      if (!once || !path.startsWith('/me/tracks')) return undefined;
+      once = false;
+      return { status: 429, message: `Slow down (retry after ${seconds}s)` };
+    };
+    return createLibrary({ transport: spotify, db: await openLibraryDb(`wait-${(n += 1)}`) });
+  };
+  afterEach(() => void vi.useRealTimers());
+
+  it('is waited out when it is just over a minute', async () => {
+    const library = await setup(75);
+    vi.useFakeTimers({ toFake: ['setTimeout'] });
+    let state = 'running';
+    const sync = library.sync().then(() => { state = 'done'; }, () => { state = 'failed'; });
+    await vi.waitFor(() => expect(vi.getTimerCount()).toBe(1), { interval: 1 });
+    await vi.advanceTimersByTimeAsync(74_000);
+    expect(state).toBe('running');
+    await vi.advanceTimersByTimeAsync(2_000);
+    await sync;
+    expect(state).toBe('done');
+    expect((await library.songs()).items.map((s) => s.id)).toEqual(['x']);
+  });
+
+  it('is reported at once when it is longer than two minutes', async () => {
+    const library = await setup(121);
+    await expect(library.sync()).rejects.toMatchObject({ status: 429 });
+  });
+
+  it('ends at once when they sign out', async () => {
+    const library = await setup(75);
+    const sync = library.sync();
+    const ended = expect(sync).rejects.toBeInstanceOf(AccountChanged);
+    await settle();
+    await library.changeAccount(async () => {});
+    await ended;
   });
 });

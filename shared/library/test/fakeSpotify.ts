@@ -2,6 +2,8 @@ import type { Method, Transport } from '../src/core';
 
 export interface FakeTrack { id: string; name: string; album: string; artists: string[]; n?: number }
 
+export interface FakeRelease { id: string; name: string; date: string; group?: 'album' | 'single'; by?: string }
+
 const track = (t: FakeTrack) => ({
   id: t.id,
   uri: `spotify:track:${t.id}`,
@@ -21,6 +23,9 @@ export class FakeSpotify implements Transport {
   playlists: { id: string; name: string; owner: string; collaborative?: boolean; snapshot: string; songs: FakeTrack[] }[] = [];
   albums = new Map<string, FakeTrack[]>();
   recent: { track: FakeTrack; at: string }[] = [];
+  /** Releases by artist id, in the order Spotify would return them. */
+  releases = new Map<string, FakeRelease[]>();
+  top: { short_term: string[]; medium_term: string[] } = { short_term: [], medium_term: [] };
   me = 'me';
   calls: string[] = [];
   failOn?: (path: string, method: Method) => unknown;
@@ -86,6 +91,19 @@ export class FakeSpotify implements Transport {
     if (albumTracks) {
       const songs = this.albums.get(albumTracks[1]!)!;
       return { items: songs.slice(offset, offset + 50).map((t) => ({ ...track(t), album: undefined })), next: null } as T;
+    }
+    const releases = /^\/artists\/([^/]+)\/albums$/.exec(url.pathname);
+    if (releases) {
+      const id = decodeURIComponent(releases[1]!);
+      const rows = (this.releases.get(id) ?? []).filter((r) => (r.group ?? 'album') === url.searchParams.get('include_groups'));
+      return page(rows.map((r) => ({
+        id: r.id, name: r.name, album_type: r.group ?? 'album', images: [], artists: [{ id: r.by ?? id, name: r.by ?? id }],
+        release_date: r.date, release_date_precision: (['year', 'month', 'day'] as const)[r.date.split('-').length - 1],
+      })), url.pathname) as T;
+    }
+    if (url.pathname === '/me/top/artists') {
+      const range = url.searchParams.get('time_range') as 'short_term' | 'medium_term';
+      return page(this.top[range].map((name) => ({ id: `ar-${name}`, name })), '/me/top/artists') as T;
     }
     if (url.pathname === '/search') {
       const q = url.searchParams.get('q')!.toLowerCase();

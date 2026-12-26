@@ -19,7 +19,7 @@ use tokio::sync::oneshot;
 use url::Url;
 use zplayer_spotify_auth::scopes::{scope_string, IOS_EXTRA};
 use zplayer_spotify_auth::{
-    new_pkce_parameters, pkce_challenge, Auth, Credential, CredentialStore, Failure,
+    new_pkce_parameters, pkce_challenge, Approval, Auth, Credential, CredentialStore, Failure,
 };
 
 use crate::native;
@@ -151,15 +151,18 @@ pub async fn auth_login(
     handle: AppHandle,
     client_id: String,
 ) -> Result<(), Failure> {
-    let _attempt = SPOTIFY.auth.try_login_guard("A sign-in attempt is already open.")?;
+    SPOTIFY.auth.sign_in("A sign-in attempt is already open.", approve(&handle, client_id)).await
+}
+
+async fn approve(handle: &AppHandle, client_id: String) -> Result<Approval, Failure> {
     let client_id = client_id.trim().to_owned();
     if client_id.len() != 32 || !client_id.bytes().all(|byte| byte.is_ascii_hexdigit()) {
         return Err(Failure::local("Enter the 32-character Client ID from your Spotify app."));
     }
 
     let (verifier, state) = new_pkce_parameters();
-    let code = authorize(&handle, &client_id, state, &pkce_challenge(&verifier), &scope_string(IOS_EXTRA)).await?;
-    SPOTIFY.auth.complete_login(client_id, &code, REDIRECT, &verifier).await
+    let code = authorize(handle, &client_id, state, &pkce_challenge(&verifier), &scope_string(IOS_EXTRA)).await?;
+    Ok(Approval { client_id, code, redirect_uri: REDIRECT.to_owned(), verifier })
 }
 
 async fn authorize(handle: &AppHandle, client_id: &str, state: String, challenge: &str, scopes: &str) -> Result<String, Failure> {
@@ -195,13 +198,14 @@ async fn authorize(handle: &AppHandle, client_id: &str, state: String, challenge
 /// Signs in the TV: scan its code, get it a Spotify code of its own, and send that over the home network.
 #[tauri::command]
 pub async fn connect_tv(handle: AppHandle) -> Result<(), Failure> {
-    let _guard = SPOTIFY.auth.try_login_guard("Finish the open sign-in first.")?;
-    let client = SPOTIFY.auth.client_id().await?.ok_or_else(|| Failure::local("Sign in first."))?;
-    let scan = native::call("scanTv", json!({})).await?;
-    let challenge = scan["challenge"].as_str().ok_or_else(|| Failure::local("Invalid code."))?;
-    let (_, state) = new_pkce_parameters();
-    let code = authorize(&handle, &client, state, challenge, &scope_string(&[])).await?;
-    native::call("sendTv", json!({ "client": client, "code": code })).await.map(|_| ())
+    SPOTIFY.auth.attempt("Finish the open sign-in first.", async {
+        let client = SPOTIFY.auth.client_id().await?.ok_or_else(|| Failure::local("Sign in first."))?;
+        let scan = native::call("scanTv", json!({})).await?;
+        let challenge = scan["challenge"].as_str().ok_or_else(|| Failure::local("Invalid code."))?;
+        let (_, state) = new_pkce_parameters();
+        let code = authorize(&handle, &client, state, challenge, &scope_string(&[])).await?;
+        native::call("sendTv", json!({ "client": client, "code": code })).await.map(|_| ())
+    }).await
 }
 
 /// Guided setup: opens the Spotify Developer Dashboard. The address is fixed here, never taken from the page.
@@ -223,7 +227,6 @@ pub fn open_spotify_store(handle: AppHandle) -> Result<(), Failure> {
 
 #[tauri::command]
 pub async fn auth_logout() -> Result<(), Failure> {
-    let _attempt = SPOTIFY.auth.try_login_guard("Finish the open sign-in first.")?;
     SPOTIFY.auth.logout().await
 }
 

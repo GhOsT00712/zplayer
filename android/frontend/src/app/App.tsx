@@ -232,7 +232,7 @@ export function App({ runtime }: { runtime: Runtime }) {
   };
 
   const signOut = () => {
-    if (inTauri) void account.signOut(); else setSignedIn(false);
+    if (inTauri) run(account.signOut); else setSignedIn(false);
     setNowOpen(false); setLocked(false); setStack(HOME);
   };
 
@@ -359,7 +359,7 @@ export function App({ runtime }: { runtime: Runtime }) {
       {stack.map((entry, i) => {
         const top = i === stack.length - 1;
         const ctx: Ctx = {
-          engine, open, back, openNow: () => openNow(), inputEnabled: top && !nowOpen && !locked, prefs, signOut, reconnect: reconnect && (() => reconnect().then(sync.refresh)),
+          engine, open, back, openNow: () => openNow(), inputEnabled: top && !nowOpen && !locked, prefs, signOut, reconnect: reconnect && (() => reconnect().then(() => void sync.refresh())),
           account: accountName ? { name: accountName } : undefined, remote: remoteState, sync, playingId: song?.id, run,
         };
         return <Route key={entry.key} visible={top}>{page(entry.route, ctx)}</Route>;

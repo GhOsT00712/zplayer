@@ -1,7 +1,7 @@
 //! The `spotify_api` command body: checks the path, adds the token, retries once on 401 and
 //! reports Spotify's errors (with Retry-After) in the shared [`Failure`] shape.
 
-use reqwest::{Client, Method, StatusCode};
+use reqwest::{Client, Method, Response, StatusCode};
 use serde_json::Value;
 use url::Url;
 
@@ -49,6 +49,41 @@ fn reason_of(body: &Value) -> Option<String> {
     body.pointer("/error/reason").and_then(Value::as_str).map(str::to_owned)
 }
 
+/// The error in an unsuccessful answer from the Web API.
+async fn failure_of(endpoint: &str, response: Response) -> Failure {
+    let status = response.status();
+    let retry_after = response
+        .headers()
+        .get(reqwest::header::RETRY_AFTER)
+        .and_then(|value| value.to_str().ok())
+        .and_then(|value| value.parse::<u64>().ok());
+    let json: Value = response.json().await.unwrap_or_default();
+    let mut message = json
+        .pointer("/error/message")
+        .and_then(Value::as_str)
+        .or_else(|| status.canonical_reason())
+        .unwrap_or("Spotify API request failed")
+        .to_owned();
+    if let Some(seconds) = retry_after {
+        message.push_str(&format!(" (retry after {seconds}s)"));
+    }
+    Failure { reason: reason_of(&json), ..Failure::request(endpoint, Some(status.as_u16()), message) }
+}
+
+/// Whether Spotify answers for the account behind a token that isn't saved yet.
+pub(crate) async fn account_request(client: &Client, url: &str, token: &str) -> Result<(), Failure> {
+    const ENDPOINT: &str = "GET /v1/me";
+    let url = Url::parse(url).map_err(|_| Failure::local("Invalid Spotify API path."))?;
+    let response = api_request(client, Method::GET, url, token, None)
+        .send()
+        .await
+        .map_err(|e| Failure::request(ENDPOINT, None, network_message(&e)))?;
+    if response.status().is_success() {
+        return Ok(());
+    }
+    Err(failure_of(ENDPOINT, response).await)
+}
+
 impl Auth {
     pub async fn api(&self, path: &str, method: &str, body: Option<Value>) -> Result<Value, Failure> {
         let verb = parse_method(method)?;
@@ -75,22 +110,7 @@ impl Auth {
             return Ok(Value::Null);
         }
         if !status.is_success() {
-            let retry_after = response
-                .headers()
-                .get(reqwest::header::RETRY_AFTER)
-                .and_then(|value| value.to_str().ok())
-                .and_then(|value| value.parse::<u64>().ok());
-            let json: Value = response.json().await.unwrap_or_default();
-            let mut message = json
-                .pointer("/error/message")
-                .and_then(Value::as_str)
-                .or_else(|| status.canonical_reason())
-                .unwrap_or("Spotify API request failed")
-                .to_owned();
-            if let Some(seconds) = retry_after {
-                message.push_str(&format!(" (retry after {seconds}s)"));
-            }
-            return Err(Failure { reason: reason_of(&json), ..Failure::request(&endpoint, Some(status.as_u16()), message) });
+            return Err(failure_of(&endpoint, response).await);
         }
         let text = response.text().await.unwrap_or_default();
         match serde_json::from_str(&text) {

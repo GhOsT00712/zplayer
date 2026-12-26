@@ -1,18 +1,19 @@
 import { useState } from 'react';
 import { invoke, isTauri } from '@tauri-apps/api/core';
-import { messageOf } from '@zplayer/library';
+import { ANDROID_REDIRECT, IOS_REDIRECT, explainSignInError, messageOf } from '@zplayer/library';
 import { ConfirmButton, Section, TextPage } from '@zplayer/theme';
 import { isIos } from '../../platform/ios';
 import { Choices, Swatches } from '../../phone/Choices';
 import type { Ctx } from './common';
 
-function ConnectAgain({ onReconnect }: { onReconnect: () => Promise<unknown> }) {
+function ConnectAgain({ onReconnect, onDone }: { onReconnect: () => Promise<unknown>; onDone: () => void }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const connect = () => {
     setBusy(true);
     setError('');
-    void onReconnect().catch(failure => setError(messageOf(failure))).finally(() => setBusy(false));
+    void onReconnect().then(onDone).catch(failure => setError(explainSignInError(failure,
+      isIos ? { platform: 'ios', redirectUri: IOS_REDIRECT } : { platform: 'android', redirectUri: ANDROID_REDIRECT }))).finally(() => setBusy(false));
   };
   return <>
     <p>New music on home goes by what you like and play in ZPLAYER. Connect again to include what you play elsewhere in Spotify.</p>
@@ -22,6 +23,7 @@ function ConnectAgain({ onReconnect }: { onReconnect: () => Promise<unknown> }) 
 }
 
 export function SettingsPage({ ctx }: { ctx: Ctx }) {
+  const [connected, setConnected] = useState(false);
   const [pairing, setPairing] = useState(false);
   const [message, setMessage] = useState('');
   const pair = async () => {
@@ -67,7 +69,8 @@ export function SettingsPage({ ctx }: { ctx: Ctx }) {
     </Section>}
     <Section title="account">
       <p>Signed in to Spotify as {ctx.account?.name ?? 'your account'}.</p>
-      {ctx.reconnect && <ConnectAgain onReconnect={ctx.reconnect} />}
+      {ctx.reconnect ? <ConnectAgain onReconnect={ctx.reconnect} onDone={() => setConnected(true)} />
+        : connected && <p role="status">Connected. New music now includes what you play elsewhere in Spotify.</p>}
       <ConfirmButton label="sign out" onConfirm={ctx.signOut} />
     </Section>
     <Section title="diagnostics">

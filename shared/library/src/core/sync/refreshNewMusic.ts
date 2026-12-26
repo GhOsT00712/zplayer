@@ -1,4 +1,4 @@
-import type { AlbumSummary, ArtistRef } from '../model';
+import type { AlbumSummary, ArtistRef, Failure } from '../model';
 import { isQuotaExceeded, retryAfterSeconds, type Transport } from '../transport';
 import { newSince, rankArtists } from '../library/newMusic';
 import { fetchReleasesSince, fetchTopArtists } from '../spotify/artists';
@@ -6,6 +6,7 @@ import { getMeta } from '../store/db';
 import { allHistory } from '../store/history';
 import { loadNewMusic, saveNewMusic, type NewMusicState } from '../store/newMusic';
 import { allSongs } from '../store/songs';
+import { AccountChanged } from './accountGuard';
 import { syncIdle } from './syncLibrary';
 
 const MINUTE = 60_000;
@@ -31,19 +32,26 @@ export interface NewMusicOptions {
 export interface NewMusicDeps extends NewMusicOptions {
   transport: Transport;
   db: IDBDatabase;
-  /** The saved list is worth reading again. Called at most three times per check. */
+  /** The saved list is worth reading again. Called at most four times per check. */
   onChange?: () => void;
 }
 
-const statusOf = (error: unknown) => (error as { status?: number | null } | undefined)?.status ?? undefined;
+/**
+ * The status Spotify answered this request with. Undefined when it never got that far: offline, or the
+ * sign-in could not be renewed, which fails with the token address's own status.
+ */
+function answerTo(path: string, error: unknown): number | undefined {
+  const failure = error as Partial<Failure> | undefined;
+  return failure?.endpoint === `GET /v1${path}` ? failure.status ?? undefined : undefined;
+}
 const wait = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
 
-/** Spotify refusing the request is no reason to stop: use nothing from it. Offline and rate limits are. */
-async function orNothing<T>(load: Promise<T[]>, refusals?: number[]): Promise<T[]> {
+/** Spotify refusing the request itself is no reason to stop: use nothing from it. Offline and rate limits are. */
+async function orNothing<T>(path: string, load: Promise<T[]>, refusals?: number[]): Promise<T[]> {
   try {
     return await load;
   } catch (error) {
-    const status = statusOf(error);
+    const status = answerTo(path, error);
     if (status === undefined || status === 429 || (refusals && !refusals.includes(status))) throw error;
     return [];
   }
@@ -57,15 +65,17 @@ async function orNothing<T>(load: Promise<T[]>, refusals?: number[]): Promise<T[
 export async function refreshNewMusic({ transport, db, canReadTop, signal, onChange, sleep = wait, now = Date.now }: NewMusicDeps): Promise<void> {
   const accountId = await getMeta<string>(db, 'accountId');
   const saved = await loadNewMusic(db);
-  if (!accountId || (saved?.pausedUntil ?? 0) > now()) return;
-  const state: NewMusicState = { version: 1, artists: [], ...saved, pausedUntil: undefined, pauseReason: undefined };
+  const paused = (saved?.pausedAt ?? 0) <= now() && now() < (saved?.pausedUntil ?? 0);
+  if (signal?.aborted || !accountId || paused) return;
+  const state: NewMusicState = { version: 1, artists: [], ...saved, pausedAt: undefined, pausedUntil: undefined, pauseReason: undefined };
   const save = async () => !signal?.aborted && (await saveNewMusic(db, accountId, state));
   const isFresh = (at: number | undefined) => at !== undefined && Math.abs(now() - at) < CHECK_EVERY_MS;
 
   try {
+    if (saved?.pauseReason && (await save())) onChange?.();
     if (!state.artists.length || !isFresh(state.rankedAt) || (canReadTop && !state.usedTop)) {
       const topOf = (range: 'short_term' | 'medium_term'): Promise<ArtistRef[]> =>
-        canReadTop ? orNothing(fetchTopArtists(transport, range)) : Promise.resolve([]);
+        canReadTop ? orNothing('/me/top/artists', fetchTopArtists(transport, range)) : Promise.resolve([]);
       const top = { recent: await topOf('short_term'), months: await topOf('medium_term') };
       const ranked = rankArtists({ songs: await allSongs(db), history: await allHistory(db), top, now: now() });
       const known = new Map(state.artists.map((artist) => [artist.id, artist]));
@@ -82,11 +92,12 @@ export async function refreshNewMusic({ transport, db, canReadTop, signal, onCha
       if (firstCheck ? i >= FIRST_LOOK : i) await sleep(SPACING_MS);
       await syncIdle();
       if (signal?.aborted) return;
+      const path = `/artists/${encodeURIComponent(artist.id)}/albums`;
       try {
-        artist.releases = await orNothing<AlbumSummary>(fetchReleasesSince(transport, artist.id, newSince(now())), [400, 404]);
+        artist.releases = await orNothing<AlbumSummary>(path, fetchReleasesSince(transport, artist.id, newSince(now())), [400, 404]);
       } catch (error) {
         // Spotify answered with an error: leave this artist for tomorrow, so it can't hold up the rest
-        if (![undefined, 429].includes(statusOf(error))) artist.checkedAt = now();
+        if (![undefined, 429].includes(answerTo(path, error))) artist.checkedAt = now();
         throw error;
       }
       artist.checkedAt = now();
@@ -95,9 +106,11 @@ export async function refreshNewMusic({ transport, db, canReadTop, signal, onCha
     }
     if (due.length) onChange?.();
   } catch (error) {
+    if (error instanceof AccountChanged) return; // nothing went wrong: the next sign-in checks for itself
     const seconds = retryAfterSeconds(error);
     const least = isQuotaExceeded(error) ? QUOTA_PAUSE_MS : PAUSE_MS;
-    state.pausedUntil = now() + Math.max(least, (seconds ?? 0) * 1000);
+    state.pausedAt = now();
+    state.pausedUntil = state.pausedAt + Math.max(least, (seconds ?? 0) * 1000);
     state.pauseReason = seconds === null ? 'failed' : 'limited';
     if (await save()) onChange?.();
   }

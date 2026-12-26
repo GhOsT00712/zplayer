@@ -1,25 +1,18 @@
-import type { Failure } from '../core/model';
-import type { Transport } from '../core/transport';
+import type { Library } from '../core/library';
 import type { AuthPort } from './LibraryProvider';
 
-/** The sign-in went through but Spotify refuses the account, so it was undone. */
-export class RefusedError extends Error {
-  constructor(readonly reason: unknown) { super('Spotify refused this account.'); }
-}
+type Guard = Pick<Library, 'changeAccount'> | null;
+
+/** Signs in without letting a running sync save one account's songs in the other's library. */
+export const signIn = (auth: AuthPort, library: Guard, clientId: string): Promise<void> =>
+  library ? library.changeAccount(() => auth.signIn(clientId)) : auth.signIn(clientId);
 
 /**
- * Signs in and tests the result with one call. When `auth.signIn` itself fails (cancelled, timed out)
- * the saved sign-in is untouched and the error passes through as it is.
+ * Signs in again to grant newer permissions, without signing out first. The saved sign-in is replaced
+ * only once Spotify has accepted the new one, so cancelling or being refused leaves it working.
  */
-export async function connect(auth: AuthPort, transport: Transport, clientId: string): Promise<void> {
-  await auth.signIn(clientId);
-  try {
-    await transport.call('/me');
-  } catch (error) {
-    // Spotify refuses accounts the developer app doesn't list: undo the sign-in and say why.
-    // Anything else (a dropped connection) doesn't mean the setup is wrong, so carry on.
-    if ((error as Partial<Failure> | undefined)?.status !== 403) return;
-    await auth.signOut().catch(() => {});
-    throw new RefusedError(error);
-  }
+export async function connectAgain(auth: AuthPort, library: Guard): Promise<void> {
+  const clientId = await auth.clientId?.();
+  if (!clientId) throw new Error('Sign out, then connect again.');
+  await signIn(auth, library, clientId);
 }

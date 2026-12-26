@@ -1,7 +1,7 @@
 import { invoke } from '@tauri-apps/api/core';
 import {
-  isQuotaExceeded, messageOf, setRepeatState, setShuffleState, setVolumeLevel, withBackoff,
-  type Account, type Device, type PlaybackEngine, type PlaybackState, type RepeatMode, type Song, type Transport,
+  createHoldOff, messageOf, setRepeatState, setShuffleState, setVolumeLevel, withBackoff,
+  type Account, type Device, type PlaybackEngine, type PlaybackState, type RepeatMode, type RequestKind, type Song, type Transport,
 } from '@zplayer/library';
 import { loadSdk, type SdkPlayer, type SdkState, type SpotifyTrack } from './sdk';
 
@@ -73,14 +73,16 @@ export class SdkEngine implements PlaybackEngine {
   private sdkIds = new Set<string>();
   private selectedRemote?: string;
   private pollInFlight = false;
-  private rateLimitedUntil = 0;
+  private holdOff = createHoldOff();
   private shuffle = false;
   private repeat: RepeatMode = 'off';
   private volume = 0.65;
   private cachedState?: { playback?: Playback; key: string; value: PlaybackState };
 
   /** The library's transport: Tauri's spotify_api, waiting out rate limits, with failures in the log. */
-  readonly transport: Transport = withBackoff({ call: (path, method, body) => this.api(path, method, body) });
+  readonly transport: Transport = withBackoff({ call: (path, method, body) => this.api(path, method, body, 'library') });
+  /** The same for playback commands. */
+  private readonly commands: Transport = withBackoff({ call: (path, method, body) => this.api(path, method, body) });
 
   constructor() {
     window.addEventListener('securitypolicyviolation', event => {
@@ -117,16 +119,15 @@ export class SdkEngine implements PlaybackEngine {
     }
   }
 
-  private async api<T>(path: string, method = 'GET', body?: unknown): Promise<T> {
-    if (Date.now() < this.rateLimitedUntil) throw new Error('Spotify rate limit reached. Try again shortly.');
+  private async api<T>(path: string, method = 'GET', body?: unknown, kind: RequestKind = 'command'): Promise<T> {
+    const wait = this.holdOff.commandsWait();
+    // the library's transport waits this out by itself
+    if (wait && kind === 'library') throw { status: 429, message: `Spotify rate limit reached (retry after ${wait}s)` };
+    if (wait) throw new Error('Spotify rate limit reached. Try again shortly.');
     try {
       return await invoke<T>('spotify_api', { path, method, body: body ?? null });
     } catch (error) {
-      // a used-up quota covers some endpoints, so it must not hold back playback
-      if (statusOf(error) === 429 && !isQuotaExceeded(error)) {
-        const seconds = /retry after (\d+)s/.exec(messageOf(error))?.[1];
-        this.rateLimitedUntil = Date.now() + 1000 * (seconds ? Math.max(1, Number(seconds)) : 30);
-      }
+      this.holdOff.failed(error, kind);
       this.logFailure(error, `${method} ${path.split('?')[0]}`);
       throw error;
     }
@@ -196,7 +197,7 @@ export class SdkEngine implements PlaybackEngine {
     this.stopSdk();
     window.clearInterval(this.pollTimer);
     this.update({ signedIn: true, mode: 'starting', sdkReady: false, reason: undefined });
-    void this.api<{ id?: string; account_id?: string; display_name?: string }>('/me').then(account => {
+    void this.api<{ id?: string; account_id?: string; display_name?: string }>('/me', 'GET', undefined, 'library').then(account => {
       if (session !== this.session) return;
       const id = account.account_id || account.id || 'Unknown account';
       this.update({ account: { id, name: account.display_name || id } });
@@ -333,20 +334,20 @@ export class SdkEngine implements PlaybackEngine {
 
   /** Shuffle, repeat and volume go to whichever device is playing, over Spotify Connect. */
   async setShuffle(on: boolean) {
-    await setShuffleState(this.transport, on, this.snapshot.targetId);
+    await setShuffleState(this.commands, on, this.snapshot.targetId);
     this.shuffle = on;
     this.update({});
   }
 
   async setRepeat(mode: RepeatMode) {
-    await setRepeatState(this.transport, mode, this.snapshot.targetId);
+    await setRepeatState(this.commands, mode, this.snapshot.targetId);
     this.repeat = mode;
     this.update({});
   }
 
   async setVolume(level: number) {
     if (this.snapshot.mode === 'in-app playback' && this.sdk) await this.sdk.setVolume(level);
-    else await setVolumeLevel(this.transport, level * 100, this.snapshot.targetId);
+    else await setVolumeLevel(this.commands, level * 100, this.snapshot.targetId);
     this.volume = level;
     this.update({});
   }
@@ -465,8 +466,9 @@ export class SdkEngine implements PlaybackEngine {
     if (playback) this.update({ playback: { ...playback, positionMs: ms } });
   }
 
+  /** One look at what a command did, even while the regular ones are paused. */
   private schedulePoll() {
-    window.setTimeout(() => void this.poll(), 650);
+    window.setTimeout(() => void this.poll(true), 650);
   }
 
   private applySdkState(state: SdkState | null, event: boolean) {
@@ -481,8 +483,10 @@ export class SdkEngine implements PlaybackEngine {
     this.update({ playback: state ? { song, playing: !state.paused, positionMs: state.position } : undefined });
   }
 
-  private async poll() {
+  private async poll(afterCommand = false) {
     const { mode } = this.snapshot;
+    // the look under way may be from before the command
+    if (this.pollInFlight && afterCommand) return this.schedulePoll();
     if (this.pollInFlight || (mode !== 'in-app playback' && mode !== 'remote control')) return;
     const revision = this.playbackRevision;
     const session = this.session;
@@ -494,10 +498,11 @@ export class SdkEngine implements PlaybackEngine {
         if (current()) this.applySdkState(state, false);
         return;
       }
+      if (!afterCommand && this.holdOff.pollingWait()) return;
       const state = await this.api<{
         device: SpotifyDevice & { volume_percent?: number | null }; item?: SpotifyTrack; is_playing: boolean; progress_ms?: number;
         shuffle_state?: boolean; repeat_state?: 'off' | 'track' | 'context';
-      } | null>('/me/player');
+      } | null>('/me/player', 'GET', undefined, 'poll');
       if (!current()) return;
       if (state?.device.id && !state.device.is_restricted && !this.sdkIds.has(state.device.id) &&
         (!this.selectedRemote || state.device.id === this.selectedRemote)) {

@@ -15,6 +15,17 @@ pub const SHARED: &[&str] = &[
     "user-top-read",
 ];
 
+/// What the apps can't do without: the same list as `REQUIRED_SCOPES` in shared/library.
+pub const REQUIRED: &[&str] = &[
+    "user-library-read",
+    "user-library-modify",
+    "playlist-read-private",
+    "playlist-read-collaborative",
+    "user-read-recently-played",
+    "user-read-playback-state",
+    "user-modify-playback-state",
+];
+
 /// Windows plays through the Web Playback SDK.
 pub const WINDOWS_EXTRA: &[&str] = &["streaming"];
 /// Android plays through the Spotify app (App Remote).

@@ -20,6 +20,6 @@ function YourArtists({ ctx }: { ctx: Ctx }) {
 
 /** Every recent release by the user's artists, newest first. */
 export function NewMusicHub({ ctx }: { ctx: Ctx }) {
-  const pivots: PivotItem[] = [{ id: 'artists', label: 'your artists', render: () => <YourArtists ctx={ctx} /> }];
-  return <Hub title="new music" items={pivots} inputEnabled={ctx.inputEnabled} onBack={ctx.back} />;
+  const pivots: PivotItem[] = [{ id: 'artists', label: ctx.menuHasPivots ? 'new music' : 'your artists', render: () => <YourArtists ctx={ctx} /> }];
+  return <Hub title="new music" items={pivots} inputEnabled={ctx.inputEnabled} onBack={ctx.back} plain={ctx.menuHasPivots} />;
 }

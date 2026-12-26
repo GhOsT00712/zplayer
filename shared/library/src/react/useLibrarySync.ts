@@ -1,8 +1,19 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { messageOf } from '../core/model';
 import { TOP_SCOPE } from '../core/spotify/me';
+import type { Library } from '../core/library';
+import { AccountChanged } from '../core/sync/accountGuard';
 import { shouldSyncOnForeground } from '../core/sync/syncLibrary';
-import { useLibraryContext } from './LibraryProvider';
+import { useLibraryContext, type AuthPort } from './LibraryProvider';
+
+/** One sync, then the new-music check in the background: only after a sync that worked, and not once signed out. */
+export async function syncAndCheck(library: Library, auth: AuthPort, signal?: AbortSignal): Promise<void> {
+  await library.sync();
+  await library.mergeRecentPlays();
+  // It does nothing until artists are due.
+  void auth.scopes().catch(() => []).then((scopes: string[]) =>
+    library.refreshNewMusic({ canReadTop: scopes.includes(TOP_SCOPE), signal }));
+}
 
 /**
  * Syncs when signed in, at app start, when the app returns to the foreground (at most every 10
@@ -23,23 +34,23 @@ export function useLibrarySync(signedIn: boolean) {
     return () => mine.abort();
   }, [signedIn, library]);
 
+  const latest = useRef(0);
   const refresh = useCallback(async () => {
     if (!library) return;
+    const mine = (latest.current += 1);
     setSyncing(true);
     setError(undefined);
+    let failed: string | undefined;
     try {
-      await library.sync();
-      await library.mergeRecentPlays();
+      await syncAndCheck(library, auth, session.current?.signal);
       lastRef.current = Date.now();
-      // In the background, only after a sync that worked. It does nothing until artists are due.
-      const signal = session.current?.signal;
-      void auth.scopes().catch(() => []).then((scopes: string[]) =>
-        library.refreshNewMusic({ canReadTop: scopes.includes(TOP_SCOPE), signal }));
     } catch (failure) {
-      setError(messageOf(failure));
-    } finally {
-      setSyncing(false);
+      // stopped for a new sign-in, which syncs for itself
+      if (!(failure instanceof AccountChanged)) failed = messageOf(failure);
     }
+    if (mine !== latest.current) return; // a newer sync has taken over
+    setError(failed);
+    setSyncing(false);
   }, [library, auth]);
 
   useEffect(() => {

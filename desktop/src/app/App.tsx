@@ -255,7 +255,7 @@ export function App({ engine, environment }: { engine: SdkEngine & PlaybackEngin
       case 'search': return <SearchHub ctx={ctx} />;
       case 'new-music': return <NewMusicHub ctx={ctx} />;
       case 'settings': return <SettingsPage ctx={{ ...ctx, engine, snapshot }} onSignOut={account.signOut}
-        onReconnect={reconnect && (() => reconnect().then(sync.refresh))} />;
+        onReconnect={reconnect && (() => reconnect().then(() => void sync.refresh()))} />;
       case 'diagnostics': return <DiagnosticsPage snapshot={snapshot} environment={environment} onBack={back} />;
       case 'album': return <AlbumPage ctx={ctx} id={route.id} name={route.name} artwork={route.artwork} />;
       case 'artist': return <ArtistPage ctx={ctx} id={route.id} name={route.name} artwork={route.artwork} />;

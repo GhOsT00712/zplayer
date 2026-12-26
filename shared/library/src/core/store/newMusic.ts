@@ -17,8 +17,10 @@ export interface NewMusicState {
   rankedAt?: number;
   /** The ranking used Spotify's top artists (the sign-in has user-top-read). */
   usedTop?: boolean;
-  /** No requests before this time. */
+  /** No requests between these two times. A pause that began in the future came from a wrong clock and doesn't count. */
+  pausedAt?: number;
   pausedUntil?: number;
+  /** Why the last check stopped early. Stays after the pause, until the next check starts. */
   pauseReason?: 'limited' | 'failed';
 }
 

@@ -66,7 +66,7 @@ describe('what counts as new', () => {
     expect(status({ artists: [] })).toBe('no-artists');
     expect(status({ artists: [artist(NOW)] })).toBe('ready');
     expect(status({ pausedUntil: NOW + 1, pauseReason: 'limited' })).toBe('limited');
-    expect(status({ pausedUntil: NOW - 1, pauseReason: 'limited' })).toBe('checking');
+    expect(status({ pausedUntil: NOW - 1, pauseReason: 'limited' })).toBe('limited'); // until a check starts
   });
 
   it('home shows at most two releases by one artist', () => {

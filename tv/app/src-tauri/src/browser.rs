@@ -4,16 +4,15 @@ use std::time::Duration;
 use tauri::Emitter;
 use tokio::sync::oneshot;
 use zplayer_spotify_auth::{
-    new_pkce_parameters, pkce_challenge, scopes::scope_string, Auth, Failure,
+    new_pkce_parameters, pkce_challenge, scopes::scope_string, Approval, Failure,
 };
 
 const LOCAL: &str = "http://127.0.0.1:17654";
 
 pub async fn login(
-    auth: &Auth,
     handle: tauri::AppHandle,
     mut cancel: oneshot::Receiver<()>,
-) -> Result<(), Failure> {
+) -> Result<Approval, Failure> {
     let origin = option_env!("ZPLAYER_RELAY_ORIGIN").unwrap_or(LOCAL);
     let base = Url::parse(origin).map_err(|_| Failure::local("Invalid pairing relay address."))?;
     if (base.scheme() != "https" && origin != LOCAL)
@@ -112,11 +111,10 @@ pub async fn login(
             return Err(error);
         }
     };
-    auth.complete_login(
-        client_id.to_owned(),
-        &code,
-        &format!("{origin}/callback"),
-        &verifier,
-    )
-    .await
+    Ok(Approval {
+        client_id: client_id.to_owned(),
+        code,
+        redirect_uri: format!("{origin}/callback"),
+        verifier,
+    })
 }

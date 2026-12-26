@@ -40,6 +40,7 @@ export function Hub({ title, items, initial = 0, brand, actions, background, foo
   /** The app's own menu already lists the pivots: the big title names the current one and the headers go. */
   plain?: boolean;
 }) {
+  const bare = plain || items.length === 1; // one page needs no header of its own
   const [active, setActive] = useState(initial);
   const [direction, setDirection] = useState<Direction>('next');
   const [seq, setSeq] = useState(0);
@@ -51,8 +52,8 @@ export function Hub({ title, items, initial = 0, brand, actions, background, foo
   useLayoutEffect(() => {
     if (!refocus.current) return;
     refocus.current = false;
-    rootRef.current?.querySelector<HTMLElement>(plain ? '.pivot-pane' : '.pivot-header[aria-selected="true"]')?.focus({ preventScroll: true });
-  }, [seq, plain]);
+    rootRef.current?.querySelector<HTMLElement>(bare ? '.pivot-pane' : '.pivot-header[aria-selected="true"]')?.focus({ preventScroll: true });
+  }, [seq, bare]);
 
   const goTo = useCallback((index: number, dir: Direction) => {
     noteFocus();
@@ -65,6 +66,7 @@ export function Hub({ title, items, initial = 0, brand, actions, background, foo
   const step = useCallback((delta: 1 | -1) => {
     const next = latest.current.active + delta;
     if (latest.current.onEdge && (next < 0 || next >= count)) return latest.current.onEdge(delta);
+    if (count < 2) return; // nowhere to go, and showing the same pane again would reload it
     noteFocus();
     setActive((next + count) % count);
     setDirection(delta > 0 ? 'next' : 'prev');
@@ -112,16 +114,16 @@ export function Hub({ title, items, initial = 0, brand, actions, background, foo
         {actions}
       </div>
       <h1 className="hub-title" style={titleStyle}>
-        <span ref={wordRef}>{plain ? item.label : title}</span>
+        <span ref={wordRef}>{bare ? item.label : title}</span>
         <i className="hub-title-probe" ref={probeRef} aria-hidden="true" />
       </h1>
       {subheader && <div className="hub-sub">{subheader}</div>}
     </header>
-    {!plain && <PivotStrip items={items} active={active} direction={direction} seq={seq}
+    {!bare && <PivotStrip items={items} active={active} direction={direction} seq={seq}
       onSelect={index => index !== active && goTo(index, 'next')} />}
     <div className="pivot-viewport">
       <section key={`${item.id}-${seq}`} className={`pivot-pane enter-${direction}`}
-        {...plain ? { role: 'region', 'aria-label': item.label, tabIndex: -1 } : { role: 'tabpanel', id: `pane-${item.id}`, 'aria-labelledby': `tab-${item.id}` }}>
+        {...bare ? { role: 'region', 'aria-label': item.label, tabIndex: -1 } : { role: 'tabpanel', id: `pane-${item.id}`, 'aria-labelledby': `tab-${item.id}` }}>
         {item.render()}
       </section>
     </div>

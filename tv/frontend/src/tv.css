@@ -27,6 +27,7 @@ body .mosaic-card { max-width: 1000px; }
 .now .back-corner { left: 66px; top: 40px; }
 .shell .top-menu { z-index: 3; }
 .home-strip { left: -32px; top: var(--header-inset); width: 14px; height: 52px; }
+body .home-strip:focus { position: absolute; }
 .home-top { padding: var(--header-inset) 0 0; gap: 5px; }
 .home-back { width: 24px; height: 24px; }
 .home-back:disabled { opacity: .6; }
@@ -42,6 +43,12 @@ body .mosaic-card { max-width: 1000px; }
 .shell-main .home { overflow: visible; }
 .qp-title { font-size: 42px; margin-bottom: 12px; color: var(--text-2); }
 .home .qp-tiles { --qp-cell: 101px; gap: 5px; }
+
+/* Four groups don't fit across 1280: home scrolls sideways, edge to edge, and what has the focus
+   stops inside the safe area. */
+.shell.has-menu .home-panorama { overflow-x: auto; overflow-y: hidden; scrollbar-width: none; margin-inline: calc(-1 * var(--side)); padding-inline: var(--side); scroll-padding-inline: var(--side); }
+.home-panorama::-webkit-scrollbar { display: none; }
+.qp-tile.is-text .qp-tile-label { font-size: 18px; }
 
 .now-art { width: 214px; }
 .page-head { margin-block: 12px; }
@@ -95,6 +102,10 @@ body .row:focus, body .seek:focus {
   box-shadow: 0 0 0 3px var(--text);
   background: color-mix(in srgb, var(--text) 12%, transparent);
 }
+/* room for the focus ring, which the scrolling list would cut off */
+.now-next > .now-next-scroll { margin: 0 -6px; padding: 6px; scrollbar-width: none; }
+body .next-row:focus { scale: 1; }
+.next-head .text-link { margin-right: 12px; font-size: 22px; }
 body .text-link:focus, body .action:focus { box-shadow: 0 0 0 5px var(--bg), 0 0 0 8px var(--text); }
 body .back-corner:focus, body .row-heart:focus { position: absolute; }
 body .row-heart:focus { border-radius: 50%; }

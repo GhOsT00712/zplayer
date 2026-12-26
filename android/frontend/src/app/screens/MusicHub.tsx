@@ -47,7 +47,7 @@ function PlaylistsPane({ ctx }: { ctx: Ctx }) {
     <List label="playlists">
       {items.map((playlist, i) => <Row key={playlist.id} index={i} title={t(playlist.title)} art={artOf(playlist.artwork)}
         meta={playlist.owner ? `by ${playlist.owner}` : undefined}
-        onClick={() => ctx.open({ kind: 'playlist', id: playlist.id, title: playlist.title })} />)}
+        onClick={() => ctx.open({ kind: 'playlist', playlist })} />)}
     </List>
   </Data>;
 }

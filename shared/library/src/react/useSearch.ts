@@ -1,23 +1,17 @@
-import { useCallback, useEffect, useState } from 'react';
-import type { Song } from '../core/model';
-import { useInfiniteList, type InfiniteList } from './useInfiniteList';
-import { useLibraryContext } from './LibraryProvider';
+import { useEffect, useState } from 'react';
+import type { SearchResults } from '../core/model';
+import { useLibraryValue, type Value } from './useLibraryValue';
 
 export const SEARCH_DEBOUNCE_MS = 450;
 
-/** Spotify song search, 10 per request, next page on scroll. Typing waits 450 ms before searching. */
-export function useSearch(query: string): InfiniteList<Song> & { searching: boolean } {
-  const { library } = useLibraryContext();
-  const [settled, setSettled] = useState('');
-  useEffect(() => {
-    const timer = setTimeout(() => setSettled(query.trim()), SEARCH_DEBOUNCE_MS);
-    return () => clearTimeout(timer);
-  }, [query]);
+const nothing: SearchResults = { songs: [], albums: [], playlists: [], artists: [], hidden: 0 };
 
-  const load = useCallback(
-    async (offset: number) => (library ? library.search(settled, offset) : { items: [], next: null }),
-    [library, settled],
-  );
-  const list = useInfiniteList(load, [library, settled], undefined, !!library && settled.length > 0);
-  return { ...list, searching: query.trim() !== settled };
+/** The best 10 songs, albums, playlists and artists on Spotify, in one request once typing pauses. `data.query` is what they answer. */
+export function useSearch(text: string): Value<SearchResults & { query: string }> {
+  const [query, setQuery] = useState('');
+  useEffect(() => {
+    const timer = setTimeout(() => setQuery(text.trim()), SEARCH_DEBOUNCE_MS);
+    return () => clearTimeout(timer);
+  }, [text]);
+  return useLibraryValue(async (library) => ({ query, ...(query ? await library.search(query) : nothing) }), [query]);
 }

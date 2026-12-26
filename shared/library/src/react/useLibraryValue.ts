@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import type { Playlist } from '../core/model';
+import type { Playlist, SpotifyPlaylists } from '../core/model';
 import type { Library } from '../core/library';
 import type { AlbumPage, ArtistPage } from '../core/library/queries';
 import { useLibraryContext } from './LibraryProvider';
@@ -36,6 +36,9 @@ export function useLibraryValue<T>(read: (library: Library) => Promise<T>, deps:
 
 /** Your playlists, updating as syncs add them. */
 export const usePlaylists = (): Value<Playlist[]> => useLibraryValue((library) => library.playlists(), [], true);
+
+/** Playlists Spotify makes: the ones the user plays or added, and its new-release ones. */
+export const useSpotifyPlaylists = (): Value<SpotifyPlaylists> => useLibraryValue((library) => library.spotifyPlaylists(), [], true);
 
 /** The full album page (fetched once from Spotify, then kept locally). */
 export const useAlbum = (id: string): Value<AlbumPage> => useLibraryValue((library) => library.album(id), [id], true);

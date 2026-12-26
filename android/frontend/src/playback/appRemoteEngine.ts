@@ -2,7 +2,7 @@
 // SpotifyRemote.kt (see ../../../app/src-tauri/gen/android/...) exposes window.ZpRemote and calls
 // window.zpRemoteEvent (../platform/ios.ts does on iPhone); this wraps both as a PlaybackEngine. Likes do not go through here: they use
 // the Web API (core like.ts), the same path as Windows.
-import { mapSong, playContext, unknownAppFix, type PlaybackEngine, type PlaybackState, type RepeatMode, type Song, type Transport } from '@zplayer/library';
+import { mapSong, playAlone, playContext, playUris, unknownAppFix, type Failure, type PlaybackEngine, type PlaybackState, type RepeatMode, type Song, type Transport } from '@zplayer/library';
 
 /** What SpotifyRemote.kt sends (window.zpRemoteEvent). */
 interface RemoteTrack { uri: string; name: string; artist: string; artists: string; album: string; albumUri: string; durationMs: number; image: string; isEpisode: boolean }
@@ -29,6 +29,8 @@ declare global {
       clipboardText?(): string | Promise<string>;
       play(uri: string): void; playAt(contextUri: string, index: number): void;
       playTracks(tracksJson: string, fromQueue: boolean, source: string): void;
+      /** Android: silences this phone's music for a few seconds at most, unless asked again. Missing on iPhone. */
+      mute?(on: boolean): void;
       pause(): void; resume(): void; next(): void; previous(): void; seek(positionMs: number): void;
       setShuffle(on: boolean): void; setRepeat(mode: number): void;
       like(uri: string, on: boolean): void; libraryState(uri: string): void;
@@ -38,7 +40,7 @@ declare global {
 }
 
 export type RemoteStatus = 'off' | 'connecting' | 'connected' | 'asleep' | 'failed';
-export interface RemoteSnapshot { status: RemoteStatus; error: string | null; upcoming: Song[] }
+export interface RemoteSnapshot { status: RemoteStatus; error: string | null }
 
 /** Plain-language versions of App Remote's errors. */
 export function remoteMessage(code: string, message: string) {
@@ -60,6 +62,9 @@ export function remoteMessage(code: string, message: string) {
 const toRepeat = (mode: number): RepeatMode => mode === 1 ? 'one' : mode === 2 ? 'all' : 'off';
 const fromRepeat: Record<RepeatMode, number> = { off: 0, all: 2, one: 1 };
 
+/** How long opening the Spotify app and coming back from it may take. */
+const WAKE_MS = 20_000;
+
 /** Spotify's app reports art as spotify:image:<id>; the web address of the same image. */
 const imageUrl = (raw: string) => raw.startsWith('spotify:image:') ? `https://i.scdn.co/image/${raw.slice(14)}` : raw;
 
@@ -76,7 +81,7 @@ function songFrom(track: RemoteTrack): Song {
 
 export class AppRemoteEngine implements PlaybackEngine {
   readonly capabilities = { volume: false, devices: true, queue: true }; // the phone's volume keys do volume
-  private snap: RemoteSnapshot = { status: 'off', error: null, upcoming: [] };
+  private snap: RemoteSnapshot = { status: 'off', error: null };
   private state: RemoteState | null = null;
   private enriched = new Map<string, Song>();
   private listeners = new Set<() => void>();
@@ -86,6 +91,10 @@ export class AppRemoteEngine implements PlaybackEngine {
   private enabled = false;
   private timer = 0;
   private lastTrack?: string;
+  /** Changes with every start, so that an older one still waiting for the Spotify app gives way. */
+  private starts = 0;
+  /** While songs are skipped to clear the queue: the last thing Spotify said, kept off the screen. */
+  private clearing: { heard?: RemoteState } | null = null;
 
   constructor(private transport: Transport, private clientId: () => Promise<string | null>, private remote = window.ZpRemote) {}
 
@@ -118,7 +127,7 @@ export class AppRemoteEngine implements PlaybackEngine {
     window.clearTimeout(this.timer);
     this.remote?.disconnect();
     this.state = null;
-    this.set({ status: 'off', upcoming: [] });
+    this.set({ status: 'off' });
   }
 
   private onVisible = () => {
@@ -140,6 +149,7 @@ export class AppRemoteEngine implements PlaybackEngine {
         this.waiting = null;
         break;
       case 'state':
+        if (this.clearing) { this.clearing.heard = event; break; }
         this.state = event;
         this.onTrack(event.track?.uri);
         this.emit();
@@ -159,7 +169,7 @@ export class AppRemoteEngine implements PlaybackEngine {
     }
   }
 
-  /** On a new song: look up its artist ids, and what comes after it. */
+  /** On a new song: look up its artist ids. */
   private onTrack(uri: string | undefined) {
     if (!uri || uri === this.lastTrack) return;
     this.lastTrack = uri;
@@ -172,10 +182,6 @@ export class AppRemoteEngine implements PlaybackEngine {
           if (track?.id && this.lastTrack === uri) { this.enriched.set(uri, mapSong({ ...track, id: track.id })); this.emit(); }
         }, () => {});
       }
-      void this.transport.call<{ queue?: (Parameters<typeof mapSong>[0] & { id: string })[] } | null>('/me/player/queue').then(result => {
-        if (this.lastTrack !== uri) return;
-        this.set({ upcoming: (result?.queue ?? []).filter(t => t.type !== 'episode' && t.id).slice(0, 20).map(t => mapSong(t)) });
-      }, () => { if (this.lastTrack === uri) this.set({ upcoming: [] }); });
     }, 600);
   }
 
@@ -209,26 +215,102 @@ export class AppRemoteEngine implements PlaybackEngine {
   async playSongs(uris: string[], index: number) {
     const queue = uris.slice(index);
     if (!queue.length) { this.set({ error: "This song can't be played from here." }); return; }
-    this.whenConnected(() => this.remote!.playTracks(JSON.stringify(queue), false, ''));
+    // one by one, the Spotify app puts the songs in its own queue, where they outlive this list
+    const oneByOne = () => this.whenConnected(() => this.remote!.playTracks(JSON.stringify(queue), false, ''));
+    const mine = this.starts + 1;
+    try { await this.startWith(() => playUris(this.transport, queue, 0), queue[0]!); } catch { if (mine === this.starts) oneByOne(); }
   }
 
-  /** The songs after the current one (the Spotify app must be the active player). */
-  async playUpcoming(offset: number) {
-    const context = this.state?.contextUri;
-    const picked = this.snap.upcoming[offset];
-    // iPhone's SDK can't find a song in the playing list, but the Web API can
-    if (this.remote?.opensSpotify && picked && this.snap.status === 'connected' && /^spotify:(album|playlist):/.test(context ?? '')) {
-      try { return await playContext(this.transport, context!, picked.uri); } catch { /* play them as single songs */ }
+  /** The Spotify app starts at a place in the list; only the Web API can start at a song. */
+  private playFrom(contextUri: string, songUri: string) {
+    return this.startWith(() => playContext(this.transport, contextUri, songUri), contextUri);
+  }
+
+  /**
+   * Starts something with the Web API, which needs the Spotify app to be the active player. When it isn't, the app
+   * starts `wakeUri` first. An iPhone suspends the Spotify app when it isn't playing, and Spotify may still count it
+   * as active then, so without a connection it is woken before anything is asked.
+   */
+  private async startWith(start: () => Promise<void>, wakeUri: string) {
+    const mine = ++this.starts;
+    const noPlayer = (error: unknown) => (error as Failure | undefined)?.reason === 'NO_ACTIVE_DEVICE';
+    const opens = !!this.remote?.opensSpotify;
+    if (!opens || this.snap.status === 'connected') {
+      try { return await start(); } catch (error) { if (!noPlayer(error) || !this.remote) throw error; }
     }
-    const queue = this.snap.upcoming.slice(offset).map(song => song.uri);
-    if (queue.length) this.whenConnected(() => this.remote!.playTracks(JSON.stringify(queue), true, ''));
+    if (mine !== this.starts) return;
+    this.whenConnected(() => this.remote!.play(wakeUri));
+    // opening Spotify and coming back takes a while
+    for (const until = Date.now() + WAKE_MS; opens && this.snap.status !== 'connected' && mine === this.starts;) {
+      if (Date.now() > until) return; // the app has said why, or the song plays on its own
+      await new Promise(resolve => window.setTimeout(resolve, 200));
+    }
+    for (let tries = 3; ; tries--) {
+      await new Promise(resolve => window.setTimeout(resolve, 1200));
+      if (mine !== this.starts) return;
+      try { return await start(); } catch (error) { if (!noPlayer(error) || tries <= 1) throw error; }
+    }
   }
 
   async playContext(contextUri: string, offsetUri?: string, index?: number) {
+    if (offsetUri && index === undefined) return this.playFrom(contextUri, offsetUri);
+    this.starts++;
     this.whenConnected(() => {
       if (offsetUri && index !== undefined) this.remote!.playAt(contextUri, index);
       else this.remote!.play(contextUri);
     });
+  }
+
+  async clearNext() {
+    const { song, playing, positionMs } = this.getState();
+    if (!song) return;
+    const remote = this.remote;
+    const { uri } = song;
+    // something else started meanwhile: that plays on, and nothing more is skipped
+    let mine = this.starts;
+    const giveWay = () => { if (mine !== this.starts) throw replaced; };
+    const replaced = new Error('Something else was started.');
+    let skipping = false;
+    const clearing: { heard?: RemoteState } = this.clearing = {};
+    const heard = async (what: (state: RemoteState) => boolean, ms: number) => {
+      const until = Date.now() + ms;
+      while (mine === this.starts && !(clearing.heard?.track?.uri === uri && what(clearing.heard))) {
+        if (Date.now() >= until) return false;
+        await new Promise(resolve => window.setTimeout(resolve, 50));
+      }
+      return true;
+    };
+    // Spotify's Android app starts the song from the top whatever place it is given, so go back to it, unheard
+    const start = async (body: { uris: string[]; position_ms: number }) => {
+      giveWay();
+      mine++;
+      remote?.mute?.(true);
+      clearing.heard = undefined;
+      await this.startWith(() => this.transport.call<void>('/me/player/play', 'PUT', body), uri);
+      const place = body.position_ms;
+      if (place > 2000 && await heard(state => state.positionMs < place - 1500, 1000)) {
+        giveWay();
+        remote?.seek(place);
+        await heard(state => state.positionMs >= place - 500, 1000);
+      }
+      giveWay();
+      if (playing && !skipping) remote?.mute?.(false);
+    };
+    try {
+      await playAlone(this.transport, { uri, positionMs, playing, start, unheard: remote && this.snap.status === 'connected' ? {
+        mute: () => { giveWay(); skipping = true; remote.mute?.(true); },
+        skip: count => { for (let i = 0; i < count; i++) remote.next(); },
+        // the Web API answers a little before the phone is back at the song
+        unmute: async () => { await heard(state => playing || state.paused, 2000); },
+      } : undefined });
+    } catch (error) {
+      if (error !== replaced) throw error;
+    } finally {
+      remote?.mute?.(false);
+      this.clearing = null;
+      if (clearing.heard) this.onEvent({ ...clearing.heard, type: 'state' });
+      remote?.refreshState();
+    }
   }
 
   async toggle() { const s = this.state; if (!this.remote || !s) return; if (s.paused) this.remote.resume(); else this.remote.pause(); }

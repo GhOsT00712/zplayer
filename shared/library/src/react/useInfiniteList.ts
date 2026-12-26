@@ -7,7 +7,10 @@ export interface InfiniteList<T> {
   loading: boolean;
   done: boolean;
   error?: unknown;
-  /** Put this ref on an element after the last row; the next page loads when it nears the screen. */
+  /**
+   * Put this ref on an element after the last row, or on the page while there are no rows yet; the next page
+   * loads when it nears the screen. Nothing else loads more, so a list that is not on screen asks for nothing.
+   */
   sentinelRef: (node: Element | null) => void;
   /** Re-read from the start, keeping the rows already shown. */
   refresh: () => void;
@@ -25,15 +28,14 @@ export function useInfiniteList<T>(
   reloadOn?: (listener: () => void) => () => void,
   enabled = true,
 ): InfiniteList<T> {
-  const loadRef = useRef(load);
-  loadRef.current = load;
-  const [pager, setPager] = useState(() => createPager<T>((offset) => loadRef.current(offset)));
+  const [pager, setPager] = useState(() => createPager<T>(load));
 
-  // eslint-disable-next-line react-hooks/exhaustive-deps
   useEffect(() => {
-    const next = createPager<T>((offset) => loadRef.current(offset));
+    // each pager keeps the load it was made with: one left over from an older query must not ask for the new one
+    const next = createPager<T>(load);
     setPager(next);
     if (enabled) void next.reset();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [...deps, enabled]);
 
   useEffect(() => {
@@ -48,7 +50,7 @@ export function useInfiniteList<T>(
   const attach = useCallback(() => {
     observer.current?.disconnect();
     observer.current = null;
-    if (!node.current || typeof IntersectionObserver === 'undefined') return;
+    if (!enabled || !node.current || typeof IntersectionObserver === 'undefined') return;
     observer.current = new IntersectionObserver(
       (entries) => {
         if (entries.some((entry) => entry.isIntersecting)) void pager.loadMore();
@@ -56,7 +58,7 @@ export function useInfiniteList<T>(
       { rootMargin: '400px' },
     );
     observer.current.observe(node.current);
-  }, [pager]);
+  }, [pager, enabled]);
   const sentinelRef = useCallback(
     (element: Element | null) => {
       node.current = element;

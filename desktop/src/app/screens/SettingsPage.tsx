@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { WINDOWS_REDIRECT, explainSignInError } from '@zplayer/library';
 import { ConfirmButton, DataView, List, Row, Section, TextPage, ThemeSwitch, type DataState } from '@zplayer/theme';
 import type { AppDevice } from '../../playback/sdkEngine';
 import type { Ctx as SharedCtx } from '@zplayer/desktop-ui/screens/common';
@@ -42,11 +43,30 @@ function PlaybackDevices({ ctx }: { ctx: Ctx }) {
   </>;
 }
 
-export function SettingsPage({ ctx, onSignOut }: { ctx: Ctx; onSignOut: () => Promise<void> }) {
+/** Not `ctx.action`: that would lock the player for as long as the browser page is open. */
+function ConnectAgain({ onReconnect, onDone }: { onReconnect: () => Promise<unknown>; onDone: () => void }) {
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  const connect = () => {
+    setBusy(true);
+    setError('');
+    void onReconnect().then(onDone).catch(failure => setError(explainSignInError(failure, { platform: 'windows', redirectUri: WINDOWS_REDIRECT }))).finally(() => setBusy(false));
+  };
+  return <>
+    <p>New muzic on the start page goes by what you like and play in ZPLAYER. Connect again to include what you play elsewhere in Spotify. Music playing here stops when it connects.</p>
+    {error && <p role="alert">{error}</p>}
+    <p><button type="button" className="text-link" disabled={busy} onClick={connect}>{busy ? 'waiting for the browser…' : 'connect again'}</button></p>
+  </>;
+}
+
+export function SettingsPage({ ctx, onSignOut, onReconnect }: { ctx: Ctx; onSignOut: () => Promise<void>; onReconnect?: () => Promise<unknown> }) {
   const { snapshot, sync } = ctx;
+  const [connected, setConnected] = useState(false);
   return <TextPage onBack={ctx.back} title="settings">
     <Section title="account">
       <p>Signed in to Spotify as {snapshot.account?.name ?? 'your account'}.</p>
+      {onReconnect ? <ConnectAgain onReconnect={onReconnect} onDone={() => setConnected(true)} />
+        : connected && <p role="status">Connected. New muzic now includes what you play elsewhere in Spotify.</p>}
       <ConfirmButton label="sign out" disabled={ctx.busy} onConfirm={() => ctx.action(onSignOut)} />
     </Section>
     <Section title="library">

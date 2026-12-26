@@ -13,7 +13,7 @@ use tiny_http::{Header, Response, Server};
 use url::Url;
 use zplayer_spotify_auth::scopes::{scope_string, WINDOWS_EXTRA};
 use zplayer_spotify_auth::{
-    new_pkce_parameters, pkce_challenge, Credential, CredentialStore, Failure,
+    new_pkce_parameters, pkce_challenge, Approval, Credential, CredentialStore, Failure,
 };
 
 pub use zplayer_spotify_auth::Auth;
@@ -61,7 +61,16 @@ pub fn new_auth() -> Auth {
     Auth::new(Arc::new(KeyringStore))
 }
 
-fn wait_for_code(server: Server, expected_state: &str) -> Result<String, Failure> {
+/// Stops waiting for the browser when the sign-in ends early, so its port is free for the next one.
+struct StopWaiting(Arc<Server>);
+
+impl Drop for StopWaiting {
+    fn drop(&mut self) {
+        self.0.unblock();
+    }
+}
+
+fn wait_for_code(server: &Server, expected_state: &str) -> Result<String, Failure> {
     let deadline = Instant::now() + Duration::from_secs(180);
     while let Some(remaining) = deadline.checked_duration_since(Instant::now()) {
         let request = server
@@ -131,13 +140,23 @@ pub async fn auth_scopes(auth: State<'_, Auth>) -> Result<Vec<String>, Failure> 
     auth.granted_scopes().await
 }
 
+/// The Client ID of the saved sign-in, so connecting again doesn't ask for it.
+#[tauri::command]
+pub async fn auth_client_id(auth: State<'_, Auth>) -> Result<Option<String>, Failure> {
+    auth.client_id().await
+}
+
 #[tauri::command]
 pub async fn auth_login(
     app: AppHandle,
     auth: State<'_, Auth>,
     client_id: String,
 ) -> Result<(), Failure> {
-    let _attempt = auth.try_login_guard("A sign-in attempt is already open.")?;
+    auth.sign_in("A sign-in attempt is already open.", approve(app, client_id)).await
+}
+
+/// Opens Spotify's approval page in the browser and waits for it to come back.
+async fn approve(app: AppHandle, client_id: String) -> Result<Approval, Failure> {
     let client_id = client_id.trim().to_owned();
     if client_id.len() != 32 || !client_id.bytes().all(|byte| byte.is_ascii_hexdigit()) {
         return Err(Failure::local("Enter the 32-character Client ID from your Spotify app."));
@@ -159,15 +178,16 @@ pub async fn auth_login(
     app.opener()
         .open_url(url.as_str(), None::<&str>)
         .map_err(|_| Failure::local("Could not open the system browser."))?;
-    let code = tauri::async_runtime::spawn_blocking(move || wait_for_code(server, &state))
+    let server = Arc::new(server);
+    let _stop = StopWaiting(server.clone());
+    let code = tauri::async_runtime::spawn_blocking(move || wait_for_code(&server, &state))
         .await
         .map_err(|_| Failure::local("The browser callback was interrupted."))??;
-    auth.complete_login(client_id, &code, REDIRECT, &verifier).await
+    Ok(Approval { client_id, code, redirect_uri: REDIRECT.to_owned(), verifier })
 }
 
 #[tauri::command]
 pub async fn auth_logout(auth: State<'_, Auth>) -> Result<(), Failure> {
-    let _attempt = auth.try_login_guard("Finish the active sign-in attempt first.")?;
     auth.logout().await
 }
 
@@ -208,4 +228,20 @@ pub async fn spotify_api(
     body: Option<Value>,
 ) -> Result<Value, Failure> {
     auth.api(&path, &method, body).await
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn ending_a_sign_in_stops_the_wait_for_the_browser() {
+        let server = Arc::new(Server::http("127.0.0.1:0").unwrap());
+        let stop = StopWaiting(server.clone());
+        let started = Instant::now();
+        let waiting = std::thread::spawn(move || wait_for_code(&server, "state"));
+        drop(stop);
+        assert!(waiting.join().unwrap().is_err());
+        assert!(started.elapsed() < Duration::from_secs(10));
+    }
 }

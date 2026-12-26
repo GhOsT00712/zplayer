@@ -1,5 +1,5 @@
 import type { CSSProperties, ReactNode } from 'react';
-import { HeartIcon } from './Icons';
+import { CloseIcon, HeartIcon } from './Icons';
 import './lists.css';
 
 const stagger = (index: number) => ({ '--i': Math.min(index, 12) }) as CSSProperties;
@@ -12,7 +12,7 @@ export function List({ children, label }: { children: ReactNode; label?: string 
  * One list row. Variants by content: big text only (artists), art + two lines (songs, playlists),
  * or a track number instead of art (album track lists).
  */
-export function Row({ index, title, meta, art, number, trailing, large, active, disabled, liked, onLike, onClick }: {
+export function Row({ index, title, meta, art, number, trailing, large, active, disabled, liked, onLike, onRemove, onClick }: {
   index: number;
   title: string;
   meta?: ReactNode;
@@ -26,9 +26,11 @@ export function Row({ index, title, meta, art, number, trailing, large, active, 
   /** Heart state. With `onLike` the row shows a heart button; with only `liked` it shows a small mark. */
   liked?: boolean;
   onLike?: () => void;
+  /** Shows a remove button where the heart would be. */
+  onRemove?: () => void;
   onClick: () => void;
 }) {
-  return <li style={stagger(index)} className={onLike ? 'has-heart' : undefined}>
+  return <li style={stagger(index)} className={onLike || onRemove ? 'has-heart' : undefined}>
     <button type="button" className={`row${active ? ' is-active' : ''}`} onClick={onClick} disabled={disabled}
       aria-current={active ? 'true' : undefined}>
       {number !== undefined && <span className="row-num">{number}</span>}
@@ -42,6 +44,7 @@ export function Row({ index, title, meta, art, number, trailing, large, active, 
     </button>
     {onLike && <button type="button" className={`row-heart${liked ? ' is-liked' : ''}`} onClick={onLike}
       aria-label={`like ${title}`} title={liked ? 'unlike' : 'like'} aria-pressed={!!liked} data-no-swipe><HeartIcon filled={liked} /></button>}
+    {onRemove && <button type="button" className="row-heart" onClick={onRemove} aria-label={`remove ${title}`} title="remove" data-no-swipe><CloseIcon /></button>}
   </li>;
 }
 

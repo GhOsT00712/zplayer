@@ -1,9 +1,18 @@
-import type { Playlist, Song } from '../model';
+import type { AlbumSummary, ArtistRef, ArtistSummary, Playlist, PlaylistSummary, Song } from '../model';
 
 /* Loose shapes of what Spotify returns. Only the fields we read. */
 export interface RawImage { url: string; width?: number | null }
-export interface RawArtist { id?: string | null; name: string }
-export interface RawAlbum { id?: string | null; name: string; images?: RawImage[]; artists?: RawArtist[] }
+export interface RawArtist { id?: string | null; name: string; images?: RawImage[] }
+export interface RawAlbum {
+  id?: string | null;
+  name: string;
+  images?: RawImage[];
+  artists?: RawArtist[];
+  album_type?: AlbumSummary['kind'];
+  release_date?: string;
+  release_date_precision?: AlbumSummary['releasePrecision'];
+  total_tracks?: number;
+}
 export interface RawTrack {
   id?: string | null;
   uri?: string;
@@ -42,15 +51,16 @@ export function isSong(track: RawTrack | null | undefined): track is RawTrack & 
   return !!track && !!track.id && !track.is_local && (track.type === undefined || track.type === 'track');
 }
 
+const mapArtists = (artists: RawArtist[] = []): ArtistRef[] =>
+  artists.filter((artist): artist is RawArtist & { id: string } => !!artist.id).map(({ id, name }) => ({ id, name }));
+
 export function mapSong(track: RawTrack & { id: string }, fallbackAlbum?: RawAlbum): Song {
   const album = track.album ?? fallbackAlbum;
   return {
     id: track.id,
     uri: track.uri ?? `spotify:track:${track.id}`,
     title: track.name,
-    artists: (track.artists ?? [])
-      .filter((artist): artist is RawArtist & { id: string } => !!artist.id)
-      .map((artist) => ({ id: artist.id, name: artist.name })),
+    artists: mapArtists(track.artists),
     album: {
       id: album?.id ?? `unknown:${track.id}`,
       name: album?.name ?? 'Unknown album',
@@ -62,16 +72,41 @@ export function mapSong(track: RawTrack & { id: string }, fallbackAlbum?: RawAlb
   };
 }
 
-export function mapPlaylist(raw: RawPlaylist, accountId: string): Playlist {
+export function mapAlbumSummary(raw: RawAlbum & { id: string }): AlbumSummary {
+  const dated = !!raw.release_date && !raw.release_date.startsWith('0000'); // Spotify's "unknown"
+  return {
+    id: raw.id,
+    name: raw.name,
+    artwork: pickImage(raw.images),
+    artists: mapArtists(raw.artists),
+    kind: raw.album_type,
+    releaseDate: dated ? raw.release_date : undefined,
+    releasePrecision: dated ? raw.release_date_precision : undefined,
+    trackCount: raw.total_tracks,
+  };
+}
+
+export const mapArtistSummary = (raw: RawArtist & { id: string }): ArtistSummary =>
+  ({ id: raw.id, name: raw.name, artwork: pickImage(raw.images) });
+
+export function mapPlaylistSummary(raw: RawPlaylist): PlaylistSummary {
   return {
     id: raw.id,
     uri: raw.uri ?? `spotify:playlist:${raw.id}`,
     title: raw.name,
     owner: raw.owner?.display_name ?? raw.owner?.id,
-    readable: raw.owner?.id === accountId || raw.collaborative === true,
     snapshotId: raw.snapshot_id,
-    total: raw.items?.total ?? raw.tracks?.total ?? 0,
+    total: raw.items?.total ?? raw.tracks?.total,
     artwork: pickImage(raw.images),
+  };
+}
+
+export function mapPlaylist(raw: RawPlaylist, accountId: string): Playlist {
+  const summary = mapPlaylistSummary(raw);
+  return {
+    ...summary,
+    readable: raw.owner?.id === accountId || raw.collaborative === true,
+    total: summary.total ?? 0,
   };
 }
 

@@ -1,18 +1,15 @@
 import { createContext, useContext, type ReactNode } from 'react';
-import type { PlaybackEngine, Song } from '@zplayer/library';
+import type { AlbumSummary, PlaybackEngine, Song } from '@zplayer/library';
 import { useLiked, type InfiniteList, type Value } from '@zplayer/library/react';
 import { DataView, List, LoadingRow, Row, formatTime, type DataState } from '@zplayer/theme';
 import type { usePrefs } from '../../platform/usePrefs';
 import type { RemoteSnapshot } from '../../playback/appRemoteEngine';
-import { artOf, artistNames, statusOf, waitOf } from '../format';
+import { albumMeta, artOf, artistNames, statusOf, waitOf } from '../format';
 import type { RouteName } from '../routes';
-
-/** What the phone's engines add to PlaybackEngine. */
-export type PhoneEngine = PlaybackEngine & { playUpcoming(offset: number): Promise<void> };
 
 /** Everything a screen needs. Built once per render in App. */
 export interface Ctx {
-  engine: PhoneEngine;
+  engine: PlaybackEngine;
   open: (route: RouteName) => void;
   back: () => void;
   /** Opens now playing (the first word on home). */
@@ -21,6 +18,8 @@ export interface Ctx {
   inputEnabled: boolean;
   prefs: ReturnType<typeof usePrefs>;
   signOut: () => void;
+  /** Asks Spotify for the newer permission; missing when this sign-in already has it. */
+  reconnect?: () => Promise<unknown>;
   account?: { name: string };
   /** The Spotify app connection inside the Android app. */
   remote?: RemoteSnapshot;
@@ -61,13 +60,15 @@ export function Data({ state, empty, retryAfter, onRetry, tiles, children }: {
 export function Infinite<T>({ list, empty, label, children }: {
   list: InfiniteList<T>; empty: string; label: string; children: (items: T[]) => ReactNode;
 }) {
-  return <Data state={stateOf(list)} empty={empty} retryAfter={waitOf(list.error)} onRetry={list.retry}>
+  const state = stateOf(list);
+  // no rows yet: the marker sits above the skeleton, so pages with nothing to show are passed while this is on screen
+  return <>{state === 'loading' && <div ref={list.sentinelRef} />}<Data state={state} empty={empty} retryAfter={waitOf(list.error)} onRetry={list.retry}>
     <List label={label}>
       {children(list.items)}
       {list.error ? <LoadingRow failed onRetry={list.retry} sentinelRef={list.sentinelRef} />
         : !list.done && <LoadingRow sentinelRef={list.sentinelRef} />}
     </List>
-  </Data>;
+  </Data></>;
 }
 
 /** Song rows with the heart. Tap plays from that song on. */
@@ -88,4 +89,12 @@ export function SongRows({ ctx, songs, numbered, onPlay }: {
     trailing={song.durationMs ? formatTime(song.durationMs) : undefined}
     active={song.id === ctx.playingId} liked={isLiked(song.id)} onLike={() => void toggle(song)}
     onClick={() => ctx.run(() => onPlay ? onPlay(song, i) : ctx.engine.playSongs(uris, i))} />)}</>;
+}
+
+/** Rows of albums found on Spotify. Each opens the album page. */
+export function AlbumRows({ ctx, albums, withArtist }: { ctx: Ctx; albums: AlbumSummary[]; withArtist?: boolean }) {
+  const t = useLong();
+  return <>{albums.map((album, i) => <Row key={`${album.id}-${i}`} index={i} title={t(album.name)} art={artOf(album.artwork)}
+    meta={albumMeta(album, withArtist)}
+    onClick={() => ctx.open({ kind: 'album', id: album.id, name: album.name, artwork: album.artwork })} />)}</>;
 }

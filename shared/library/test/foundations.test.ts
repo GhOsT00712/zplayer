@@ -34,6 +34,26 @@ describe('withBackoff', () => {
   });
 });
 
+describe('waits that are too long to sit out', () => {
+  const failing = (error: object) => {
+    let calls = 0;
+    const transport = withBackoff({ async call() { calls += 1; throw error; } }, { sleep: async () => {} });
+    return { transport, calls: () => calls };
+  };
+
+  it('reports a wait over a minute at once', async () => {
+    const { transport, calls } = failing({ status: 429, message: 'Too many (retry after 3600s)' });
+    await expect(transport.call('/x')).rejects.toMatchObject({ status: 429 });
+    expect(calls()).toBe(1);
+  });
+
+  it('never retries a used-up quota', async () => {
+    const { transport, calls } = failing({ status: 429, message: 'Too many (retry after 5s)', reason: 'QUOTA_EXCEEDED' });
+    await expect(transport.call('/x')).rejects.toMatchObject({ reason: 'QUOTA_EXCEEDED' });
+    expect(calls()).toBe(1);
+  });
+});
+
 describe('library db', () => {
   it('creates every store and keeps meta values', async () => {
     const db = await openLibraryDb('test-1');

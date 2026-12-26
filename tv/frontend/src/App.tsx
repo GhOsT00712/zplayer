@@ -8,9 +8,12 @@ import { ConfirmButton, List, MiniPlayer, Mosaic, NowPlaying, PageBackground, Ro
   ThemeSwitch, TopMenu, type PlayerControls } from '@zplayer/theme';
 import { trackInfo } from '@zplayer/desktop-ui/format';
 import { PIVOT, type Action, type RouteName } from '@zplayer/desktop-ui/routes';
+import { useUpNextPanel } from '@zplayer/desktop-ui/useUpNextPanel';
 import { usePrefs } from '@zplayer/desktop-ui/usePrefs';
 import { StartPage } from '@zplayer/desktop-ui/screens/StartPage';
 import { MusicHub } from '@zplayer/desktop-ui/screens/MusicHub';
+import { NewMusicHub } from '@zplayer/desktop-ui/screens/NewMusicHub';
+import { SpotifyHub } from '@zplayer/desktop-ui/screens/SpotifyHub';
 import { AlbumPage } from '@zplayer/desktop-ui/screens/AlbumPage';
 import { ArtistPage } from '@zplayer/desktop-ui/screens/ArtistPage';
 import { PlaylistPage } from '@zplayer/desktop-ui/screens/PlaylistPage';
@@ -21,6 +24,7 @@ import { useRemote } from './remote';
 const fullscreen = { enter: async () => {}, exit: async () => {} };
 const home = { id: 0, route: { kind: 'home' } as RouteName };
 const destination = 'tv-connect-device';
+const linkHelp = 'type or paste the playlist link from Spotify. The keyboard in the Google TV app on your phone can paste it here';
 
 export function App({ target }: { target: { id?: string } }) {
   const account = useAccount();
@@ -41,7 +45,7 @@ export function App({ target }: { target: { id?: string } }) {
     cancel();
     return true;
   }, () => {}, !signedIn);
-  if (signedIn) return <Player target={target} prefs={prefs} sync={sync} signOut={account.signOut} />;
+  if (account.status.kind === 'signed-in') return <Player topArtists={account.status.topArtists} target={target} prefs={prefs} sync={sync} signOut={account.signOut} />;
   if (account.status.kind === 'loading') return <main className="pair">starting zplayer…</main>;
   return <main className="pair">
     <div>
@@ -58,7 +62,8 @@ export function App({ target }: { target: { id?: string } }) {
   </main>;
 }
 
-function Player({ target, prefs, sync, signOut }: {
+function Player({ topArtists, target, prefs, sync, signOut }: {
+  topArtists: boolean;
   target: { id?: string }; prefs: Ctx['prefs']; sync: Ctx['sync']; signOut: () => Promise<void>;
 }) {
   const { transport, engine } = useLibraryContext();
@@ -85,6 +90,12 @@ function Player({ target, prefs, sync, signOut }: {
   const top = stack[stack.length - 1]!;
   const open = (route: RouteName) => setStack([...stack, { id: next.current++, route }]);
   const onPivot = (pivot: number) => setStack(s => s.map((entry, i) => i === s.length - 1 && entry.route.kind === 'music' ? { ...entry, route: { ...entry.route, pivot } } : entry));
+  const goHome = () => {
+    if (stack.length > 1) return setStack([home]);
+    const tile = document.querySelector<HTMLElement>('.qp-tile');
+    tile?.focus({ preventScroll: true });
+    document.querySelector('.home-panorama')?.scrollTo({ left: 0 });
+  };
   const back = () => {
     if (full) closeFull();
     else if (now) setNow(false);
@@ -120,6 +131,10 @@ function Player({ target, prefs, sync, signOut }: {
     window.addEventListener('tv-resume', discover);
     return () => window.removeEventListener('tv-resume', discover);
   }, [discover]);
+  const upNext = useUpNextPanel({ enabled: now && !!song, wide: true, action, openPlaylist: playlist => {
+    setNow(false);
+    if (top.route.kind !== 'playlist' || top.route.playlist.id !== playlist.id) open({ kind: 'playlist', playlist });
+  } });
   const [scrub, setScrub] = useState<number>();
   const seekTimer = useRef(0);
   useEffect(() => {
@@ -200,6 +215,7 @@ function Player({ target, prefs, sync, signOut }: {
     </Section>
     <Section title="account">
       <p>Signing out needs your phone to connect this TV again.</p>
+      {!topArtists && <p>To let new muzic include what you play elsewhere in Spotify, update ZPLAYER on your phone first, then sign out here and connect again.</p>}
       <ConfirmButton label="sign out" disabled={busy} onConfirm={() => action(async () => {
         await signOut();
         localStorage.removeItem(destination);
@@ -213,6 +229,8 @@ function Player({ target, prefs, sync, signOut }: {
       case 'home': return <StartPage ctx={ctx} limit={3} />;
       case 'music': return <MusicHub ctx={ctx} pivot={route.pivot} />;
       case 'search': return <SearchHub ctx={ctx} />;
+      case 'new-music': return <NewMusicHub ctx={ctx} />;
+      case 'spotify': return <SpotifyHub ctx={ctx} />;
       case 'settings': return settings;
       case 'album': return <AlbumPage ctx={ctx} {...route} />;
       case 'artist': return <ArtistPage ctx={ctx} {...route} />;
@@ -244,14 +262,15 @@ function Player({ target, prefs, sync, signOut }: {
   }, [now, artist?.id, transport]);
   return <PageBackground.Provider value={setBackground}>
     <Shell background={background ?? track?.art}
-      header={<TopMenu menu={menu} current={menu.findIndex(m => m.label === current)} onBack={stack.length > 1 ? back : undefined} />}
+      header={<TopMenu menu={menu} current={menu.findIndex(m => m.label === current)} onBack={stack.length > 1 ? back : undefined}
+        onHome={goHome} />}
       footer={track && <MiniPlayer track={track} controls={controls} onOpen={() => setNow(true)} />}>
       {stack.map(entry => <Route key={entry.id} visible={entry.id === top.id}>{page(entry.route, {
-        engine, prefs, open, back, onPivot, inputEnabled: false, action, busy, sync, playingId: song?.id,
+        engine, prefs, open, back, onPivot, inputEnabled: false, linkHelp, action, busy, sync, playingId: song?.id,
       })}</Route>)}
     </Shell>
-    {now && track && <NowPlaying track={track} background={portrait} controls={controls} onClose={back} onFullscreen={() => setFull(true)}
-      onArtist={artist && (() => { setNow(false); open({ kind: 'artist', id: artist.id, name: artist.name }); })} />}
+    {now && track && <NowPlaying track={track} upNext={upNext} background={portrait} controls={controls} onClose={back} onFullscreen={() => setFull(true)}
+      onArtist={artist && (() => { setNow(false); open({ kind: 'artist', id: artist.id, name: artist.name, artwork: song?.album.artwork }); })} />}
     {full && track && <Mosaic track={track} controls={controls} onClose={closeFull} idleMs={5000} viewport={{ w: 1280, h: 720 }} expandedControls exitHint="Exit full screen" fullscreen={fullscreen}
       covers={covers} />}
     {notice && <p role="alert" className="notice">{notice}</p>}

@@ -1,10 +1,10 @@
 import type { ReactNode } from 'react';
-import type { Song } from '@zplayer/library';
+import type { AlbumSummary, Song } from '@zplayer/library';
 import { useLiked, type InfiniteList, type Value } from '@zplayer/library/react';
 import { DataView, List, LoadingRow, Row, formatTime, type DataState } from '@zplayer/theme';
 import type { PlaybackEngine } from '@zplayer/library';
 import type { usePrefs } from '../usePrefs';
-import { artOf, artistNames, statusOf, waitOf } from '../format';
+import { albumMeta, artOf, artistNames, statusOf, waitOf } from '../format';
 import type { Action, RouteName } from '../routes';
 
 /** Everything a screen needs. Built once per render in App. */
@@ -19,6 +19,8 @@ export interface Ctx {
   onEdge?: (delta: 1 | -1) => void;
   /** The top menu lists every music pivot, history included, so the music pages don't repeat them. */
   menuHasPivots?: boolean;
+  /** How to add a playlist by its link, where that is not just pasting. */
+  linkHelp?: string;
   /** False while another layer (now playing) covers the page. */
   inputEnabled: boolean;
   action: Action;
@@ -48,13 +50,15 @@ export function Infinite<T>({ list, empty, label, children }: {
   label: string;
   children: (items: T[]) => ReactNode;
 }) {
-  return <DataView state={stateOf(list)} empty={empty} retryAfter={waitOf(list.error)} onRetry={list.retry}>
+  const state = stateOf(list);
+  // no rows yet: the marker sits above the skeleton, so pages with nothing to show are passed while this is on screen
+  return <>{state === 'loading' && <div ref={list.sentinelRef} />}<DataView state={state} empty={empty} retryAfter={waitOf(list.error)} onRetry={list.retry}>
     <List label={label}>
       {children(list.items)}
       {list.error ? <LoadingRow failed onRetry={list.retry} sentinelRef={list.sentinelRef} />
         : !list.done && <LoadingRow sentinelRef={list.sentinelRef} />}
     </List>
-  </DataView>;
+  </DataView></>;
 }
 
 /** Song rows with the heart. Tap plays from that song on. */
@@ -75,4 +79,11 @@ export function SongRows({ ctx, songs, trailingTime = true, numbered, onPlay }: 
     trailing={trailingTime && song.durationMs ? formatTime(song.durationMs) : undefined}
     active={song.id === ctx.playingId} liked={isLiked(song.id)} onLike={() => void toggle(song)}
     onClick={() => ctx.action(() => onPlay ? onPlay(song, i) : ctx.engine.playSongs(uris, i))} />)}</>;
+}
+
+/** Rows of albums found on Spotify. Each opens the album page. */
+export function AlbumRows({ ctx, albums, withArtist }: { ctx: Ctx; albums: AlbumSummary[]; withArtist?: boolean }) {
+  return <>{albums.map((album, i) => <Row key={`${album.id}-${i}`} index={i} title={album.name} art={artOf(album.artwork)}
+    meta={albumMeta(album, withArtist)}
+    onClick={() => ctx.open({ kind: 'album', id: album.id, name: album.name, artwork: album.artwork })} />)}</>;
 }

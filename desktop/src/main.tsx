@@ -25,6 +25,7 @@ const auth: AuthPort = {
   signIn: clientId => engine.signIn(clientId),
   signOut: () => engine.signOut(),
   scopes: () => engine.scopes(),
+  clientId: () => engine.clientId(),
   openDashboard: () => engine.openDashboard(),
 };
 const root = createRoot(document.getElementById('root')!);

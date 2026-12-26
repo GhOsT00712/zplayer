@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
-import { fetchAccount, messageOf, type Song } from '@zplayer/library';
-import { useAccount, useLibraryContext, useLibrarySync, useLiked, usePlayback, usePlaylists, useSongs } from '@zplayer/library/react';
-import { MiniPlayer, PageBackground, Route, Shell, accents, spacePressesButton, type DataState, type PlayerControls, type TrackInfo } from '@zplayer/theme';
+import { canFindArtist, createArtistLookup, fetchAccount, messageOf, type PlaybackEngine, type Song } from '@zplayer/library';
+import { useAccount, useLibraryContext, useLibrarySync, useLiked, usePlayback, usePlaylists, useSongs, useUpNext } from '@zplayer/library/react';
+import { HomeStrip, MiniPlayer, PageBackground, Route, Shell, accents, spacePressesButton, type DataState, type PlayerControls, type TrackInfo } from '@zplayer/theme';
 import { LockScreen } from '../phone/LockScreen';
 import { PhoneNowPlaying } from '../phone/PhoneNowPlaying';
 import { EdgeBack, SystemBars } from '../phone/SystemBars';
@@ -15,11 +15,13 @@ import { artOf, artistNames, trackInfo } from './format';
 import { PIVOT, type RouteName } from './routes';
 import { AlbumPage } from './screens/AlbumPage';
 import { ArtistPage } from './screens/ArtistPage';
-import { Forced, type Ctx, type PhoneEngine } from './screens/common';
+import { Forced, type Ctx } from './screens/common';
 import { DevicesPage } from './screens/DevicesPage';
 import { DiagnosticsPage } from './screens/DiagnosticsPage';
 import { HomePage } from './screens/HomePage';
 import { MusicHub } from './screens/MusicHub';
+import { NewMusicHub } from './screens/NewMusicHub';
+import { SpotifyHub } from './screens/SpotifyHub';
 import { PlaylistPage } from './screens/PlaylistPage';
 import { SearchHub } from './screens/SearchHub';
 import { SettingsPage } from './screens/SettingsPage';
@@ -27,14 +29,13 @@ import { SignedOutScreen, type SignInForm } from './screens/SignedOutScreen';
 
 /** What main.tsx wires up: the Spotify app and Web API in the Android app, fake data in a browser. */
 export interface Runtime {
-  engine: PhoneEngine;
+  engine: PlaybackEngine;
   /** The Spotify app connection (Android app only). */
   remote?: AppRemoteEngine;
   /** The preview's fake Spotify, so the review panel can force loading and error states. */
   fake?: FakeSpotify;
   /** The Client ID of the saved sign-in (Android app only). */
   clientId?: () => Promise<string | null>;
-  upcoming: () => Song[];
 }
 
 type StackEntry = { key: number; route: RouteName };
@@ -43,6 +44,11 @@ const HOME: StackEntry[] = [{ key: 0, route: { kind: 'home' } }];
 const CLIENT_KEY = 'zplayer-android-client-id'; // not a secret: remembered so it isn't typed twice
 const noStatus = { subscribe: () => () => {}, getSnapshot: (): RemoteSnapshot | undefined => undefined };
 
+const playlistRoute = (index: number): RouteName => {
+  const { id, title, owner, count, art } = mockPlaylists[index]!;
+  return { kind: 'playlist', playlist: { id, title, owner, total: count, artwork: art, uri: `spotify:playlist:${id}` } };
+};
+
 const routeFor: Partial<Record<Screen, RouteName>> = {
   music: { kind: 'music', pivot: PIVOT.songs },
   'music-history': { kind: 'music', pivot: PIVOT.history },
@@ -50,10 +56,12 @@ const routeFor: Partial<Record<Screen, RouteName>> = {
   'music-artists': { kind: 'music', pivot: PIVOT.artists },
   'music-playlists': { kind: 'music', pivot: PIVOT.playlists },
   search: { kind: 'search' },
+  'new-music': { kind: 'new-music' },
+  spotify: { kind: 'spotify' },
   artist: { kind: 'artist', id: artists[0]!.id, name: artists[0]!.name },
   album: { kind: 'album', id: albums[0]!.id, name: albums[0]!.title, artwork: albums[0]!.art },
-  playlist: { kind: 'playlist', id: mockPlaylists[0]!.id, title: mockPlaylists[0]!.title },
-  'playlist-not-yours': { kind: 'playlist', id: mockPlaylists[6]!.id, title: mockPlaylists[6]!.title },
+  playlist: playlistRoute(0),
+  'playlist-not-yours': playlistRoute(7),
   devices: { kind: 'devices' },
   settings: { kind: 'settings' },
   diagnostics: { kind: 'diagnostics' },
@@ -63,7 +71,7 @@ function describe(route: RouteName) {
   switch (route.kind) {
     case 'artist': return `artist · ${route.name}`;
     case 'album': return `album · ${route.name}`;
-    case 'playlist': return `playlist · ${route.title}`;
+    case 'playlist': return `playlist · ${route.playlist.title}`;
     default: return route.kind;
   }
 }
@@ -72,7 +80,7 @@ const modeLabel = 'spotify app · this phone';
 
 export function App({ runtime }: { runtime: Runtime }) {
   const { engine, remote, fake } = runtime;
-  const { transport } = useLibraryContext();
+  const { transport, library } = useLibraryContext();
   const prefs = usePrefs();
   const account = useAccount();
   const [mockSignedIn, setSignedIn] = useState(true);
@@ -84,6 +92,8 @@ export function App({ runtime }: { runtime: Runtime }) {
   const liked = useLiked();
 
   const [nowOpen, setNowOpen] = useState(false);
+  // the iPhone's lock screen card shows the next song, also while now playing is closed
+  const upNext = useUpNext(signedIn && (nowOpen || isIos), nowOpen);
   const [queueOpen, setQueueOpen] = useState(false);
   const [locked, setLocked] = useState(false);
   const [stack, setStack] = useState<StackEntry[]>(HOME);
@@ -120,7 +130,8 @@ export function App({ runtime }: { runtime: Runtime }) {
     let live = true;
     void fetchAccount(transport).then(me => { if (live) setAccountName(me.name); }, () => {});
     return () => { live = false; };
-  }, [signedIn, transport]);
+    // the status changes when they connect again, which can be with another account
+  }, [signedIn, account.status, transport]);
 
   useEffect(() => { document.documentElement.classList.toggle('sim-bars', simulateBars); }, []);
 
@@ -163,6 +174,19 @@ export function App({ runtime }: { runtime: Runtime }) {
     setQueueOpen(queue);
     setNowOpen(true);
   };
+
+  /** The Spotify app can name an artist without an id: then Spotify is asked first, and now playing stays open until it answers. */
+  const shownSong = useRef<Song | undefined>(undefined);
+  shownSong.current = nowOpen ? song ?? undefined : undefined;
+  const artistLookup = useMemo(() => createArtistLookup({
+    find: async of => library?.songArtist(of),
+    shown: () => shownSong.current,
+    open: (artist, of) => {
+      setNowOpen(false);
+      open({ kind: 'artist', id: artist.id, name: artist.name, artwork: of.album.artwork });
+    },
+  }), [library, open]);
+  useEffect(() => () => artistLookup.cancel(), [artistLookup, nowOpen, song?.id]);
 
   /** iPhone: the album wall opens from now playing, because iOS lets no app draw over its lock screen. */
   const openWall = () => { setNowOpen(false); setLocked(true); };
@@ -211,7 +235,7 @@ export function App({ runtime }: { runtime: Runtime }) {
   };
 
   const signOut = () => {
-    if (inTauri) void account.signOut(); else setSignedIn(false);
+    if (inTauri) run(account.signOut); else setSignedIn(false);
     setNowOpen(false); setLocked(false); setStack(HOME);
   };
 
@@ -293,8 +317,7 @@ export function App({ runtime }: { runtime: Runtime }) {
   </>;
 
   // the lock screen card on iPhone
-  const upcoming = runtime.upcoming();
-  const nextUp = upcoming[0];
+  const nextUp = song && upNext.songs[0];
   useEffect(() => {
     updateCard(nextUp, accents.find(([name]) => name === prefs.accent)?.[1] ?? accents[0][1]);
   }, [nextUp, song?.id, prefs.accent]);
@@ -313,17 +336,21 @@ export function App({ runtime }: { runtime: Runtime }) {
     </>;
   }
 
+  /** Offered while this sign-in lacks the top-artists permission. */
+  const reconnect = account.status.kind === 'signed-in' && !account.status.topArtists ? account.reconnect : undefined;
   const page = (route: RouteName, ctx: Ctx) => {
     switch (route.kind) {
       case 'home': return <HomePage ctx={ctx} />;
       case 'music': return <MusicHub ctx={ctx} pivot={route.pivot} />;
       case 'search': return <SearchHub ctx={ctx} />;
+      case 'new-music': return <NewMusicHub ctx={ctx} />;
+      case 'spotify': return <SpotifyHub ctx={ctx} />;
       case 'devices': return <DevicesPage ctx={ctx} />;
       case 'settings': return <SettingsPage ctx={ctx} />;
       case 'diagnostics': return <DiagnosticsPage ctx={ctx} />;
       case 'album': return <AlbumPage ctx={ctx} id={route.id} name={route.name} artwork={route.artwork} />;
-      case 'artist': return <ArtistPage ctx={ctx} id={route.id} name={route.name} />;
-      case 'playlist': return <PlaylistPage ctx={ctx} id={route.id} title={route.title} />;
+      case 'artist': return <ArtistPage ctx={ctx} id={route.id} name={route.name} artwork={route.artwork} />;
+      case 'playlist': return <PlaylistPage ctx={ctx} playlist={route.playlist} />;
     }
   };
 
@@ -335,23 +362,30 @@ export function App({ runtime }: { runtime: Runtime }) {
       {stack.map((entry, i) => {
         const top = i === stack.length - 1;
         const ctx: Ctx = {
-          engine, open, back, openNow: () => openNow(), inputEnabled: top && !nowOpen && !locked, prefs, signOut,
+          engine, open, back, openNow: () => openNow(), inputEnabled: top && !nowOpen && !locked, prefs, signOut, reconnect: reconnect && (() => reconnect().then(() => void sync.refresh())),
           account: accountName ? { name: accountName } : undefined, remote: remoteState, sync, playingId: song?.id, run,
         };
         return <Route key={entry.key} visible={top}>{page(entry.route, ctx)}</Route>;
       })}
+      {stack.length > 1 && <HomeStrip className="is-alone" onHome={() => setStack(HOME)} />}
     </Shell>
     </PageBackground.Provider>
     {nowOpen && track && <PhoneNowPlaying track={track} controls={controls} queueOpen={queueOpen} onQueue={setQueueOpen}
-      queue={upcoming.map(item => ({ title: item.title, artist: artistNames(item), art: artOf(item.album.artwork) }))}
-      onClose={() => setNowOpen(false)} onPick={offset => run(() => engine.playUpcoming(offset))}
+      upNext={{
+        status: upNext.status, resting: upNext.retryAfter !== undefined, onRetry: upNext.retry, onClear: () => run(upNext.clear), from: upNext.source?.title,
+        items: upNext.songs.map(item => ({ id: item.id, title: item.title, artist: artistNames(item), art: artOf(item.album.artwork) })),
+        onPick: index => { const picked = upNext.songs[index]; if (picked) run(() => upNext.play(picked)); },
+        onFrom: () => {
+          const playlist = upNext.source;
+          if (!playlist) return;
+          setNowOpen(false);
+          if (topRoute.kind !== 'playlist' || topRoute.playlist.id !== playlist.id) open({ kind: 'playlist', playlist });
+        },
+      }}
+      onClose={() => setNowOpen(false)}
       onWall={isIos ? openWall : undefined}
       onDevices={() => { setNowOpen(false); open({ kind: 'devices' }); }}
-      onArtist={() => {
-        setNowOpen(false);
-        const artist = song?.artists[0];
-        if (artist && !artist.id.startsWith('name:')) open({ kind: 'artist', id: artist.id, name: artist.name });
-      }} />}
+      onArtist={song && canFindArtist(song) ? () => run(() => artistLookup.tap(song)) : undefined} />}
     {toastText && !locked && <div className="zp-toast" role="status" onClick={() => { remote?.clearError(); setNotice(null); }}>{toastText}</div>}
     {locked && track && <LockScreen track={track} covers={covers.length ? covers : [track.art]} controls={controls}
       hint={isIos ? 'swipe up to close' : undefined}

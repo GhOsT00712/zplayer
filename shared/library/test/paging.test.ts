@@ -65,4 +65,26 @@ describe('createPager', () => {
     expect(pager.get().items).toHaveLength(20);
     expect(pager.get().error).toBeUndefined();
   });
+
+  it('asks for one page at a time, also past pages with nothing to show, up to the real end', async () => {
+    // a playlist: a song, 300 local files (six pages with nothing to show), then another song
+    const pages = [['a'], [], [], [], [], [], [], ['b']];
+    let calls = 0;
+    const pager = createPager(async (offset) => {
+      calls += 1;
+      return { items: pages[offset]!, next: offset + 1 < pages.length ? offset + 1 : null };
+    });
+    await pager.loadMore();
+    await pager.loadMore();
+    expect(calls).toBe(2); // a list nobody looks at stops here
+    expect(pager.get()).toMatchObject({ items: ['a'], loading: false, done: false });
+    while (!pager.get().done) await pager.loadMore();
+    expect(pager.get()).toMatchObject({ items: ['a', 'b'] });
+  });
+
+  it('ends when a page points at itself', async () => {
+    const pager = createPager<string>(async (offset) => ({ items: [], next: offset }));
+    await pager.loadMore();
+    expect(pager.get().done).toBe(true);
+  });
 });

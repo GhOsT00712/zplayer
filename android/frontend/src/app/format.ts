@@ -1,4 +1,4 @@
-import { retryAfterSeconds, type Song } from '@zplayer/library';
+import { retryAfterSeconds, type AlbumSummary, type NewMusic, type NewRelease, type Song } from '@zplayer/library';
 import type { TrackInfo } from '@zplayer/theme';
 
 export const artistNames = (song: Pick<Song, 'artists'>) => song.artists.map(artist => artist.name).join(', ');
@@ -29,4 +29,24 @@ export function statusOf(error: unknown): number | undefined {
 export function waitOf(error: unknown): number | undefined {
   const seconds = retryAfterSeconds(error);
   return seconds && seconds > 2 ? seconds : undefined; // 2 is the library's guess when Spotify gave no time
+}
+
+const shortDate = (day: string) => new Date(`${day}T00:00`).toLocaleDateString(undefined, { day: 'numeric', month: 'short' });
+
+/** "Amber Coast · 23 Dec" */
+export const releaseMeta = ({ album, day }: NewRelease) => `${artistNames(album)} · ${shortDate(day)}`;
+
+/** An album row's second line: "Amber Coast · single · 2024". Plain albums don't say so. */
+export const albumMeta = (album: AlbumSummary, withArtist = true) =>
+  [withArtist && artistNames(album), album.kind !== 'album' && album.kind, album.releaseDate?.slice(0, 4)].filter(Boolean).join(' · ');
+
+/** Why there is no new music; undefined while it is still loading. */
+export function newMusicEmpty(music: NewMusic | undefined, syncError?: string): string | undefined {
+  switch (music?.status) {
+    case 'ready': return 'nothing new from your artists and genres last week';
+    case 'no-artists': return 'like songs in Spotify, and new muzic by their artists shows up here';
+    case 'limited': return 'Spotify asked us to slow down. new muzic is checked again later';
+    case 'failed': return "couldn't check for new muzic. we'll try again later";
+    default: return music && syncError ? "couldn't check for new muzic. we'll try again later" : undefined;
+  }
 }

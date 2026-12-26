@@ -146,8 +146,8 @@ Run these from `desktop/`.
   a Spotify Connect device called **ZPLAYER**. Picking a song then plays it here.
 - **Remote control.** If the SDK can't start, the app switches to controlling another Spotify device
   (phone, speaker, computer). Pick one in **devices**. Restart the app to try in-app playback again.
-- **Playlists.** Spotify lists songs only for playlists you own or collaborate on; others can still be
-  played as a whole.
+- **Playlists.** Spotify lists the songs of most playlists. It refuses some, such as its own editorial
+  ones; those can still be played as a whole.
 - If WebView2's default origin lacks a secure context or the DRM API, the app reloads itself from
   `http://127.0.0.1:17653` automatically. To force that for testing, set `ZPLAYER_FORCE_LOOPBACK=1`
   before `npm run tauri dev`. **settings → diagnostics** shows the details.
@@ -155,7 +155,7 @@ Run these from `desktop/`.
 ## What's in the app today
 
 a menu along the top of every screen except the playing window · home (pins with your liked songs and pinned playlists, your playlists, and history) · quickplay (history, new, favourites) · music (liked
-songs, playlists) · playlist pages · search (songs) · devices · settings (account, theme, animations, playback)
+songs, playlists) · playlist, album and artist pages · search (songs, albums, playlists, artists) · devices · settings (account, theme, animations, playback)
 · diagnostics · the player bar · the playing window with seeking · full screen (**F**).
 
 Swipe sideways with two fingers on the trackpad (or Shift + mouse wheel) to move through songs, history,

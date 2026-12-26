@@ -1,6 +1,7 @@
-import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { BackButton } from './Controls';
 import { BackIcon, SearchIcon } from './Icons';
+import { List } from './Lists';
 import './screens.css';
 
 const stagger = (index: number) => ({ '--i': Math.min(index, 12) }) as CSSProperties;
@@ -26,8 +27,6 @@ export interface HomeSection {
   tiles: HomeTile[];
   /** Heading in the accent colour (the first section). */
   accent?: boolean;
-  /** Heading aligned to the right edge of its tiles, as for pins. */
-  alignEnd?: boolean;
   /** Empty outlined squares to show after the tiles, so the cluster keeps its shape. */
   placeholders?: number;
   /** Short hint shown in an outlined box inside the cluster (for example how to pin). */
@@ -46,19 +45,24 @@ function HomeTileButton({ tile, index }: { tile: HomeTile; index: number }) {
   </button>;
 }
 
+/** The accent strip on the left edge: goes home, and on home back to its start. */
+export function HomeStrip({ onHome, className = '' }: { onHome: () => void; className?: string }) {
+  return <button type="button" className={`home-strip ${className}`} aria-label="home" title="home" onClick={onHome} data-no-swipe />;
+}
+
 /**
  * The top menu: accent strip, small back button and the lowercase menu words. Shown above every
  * screen except the playing window. The current section is white, the rest grey. In narrow windows
  * it stacks vertically on home (`stack`) and becomes one sideways-scrolling row elsewhere.
  */
-export function TopMenu({ menu, current = 0, onBack, stack }: {
-  menu: MenuEntry[]; current?: number; onBack?: () => void; stack?: boolean;
+export function TopMenu({ menu, current = 0, onBack, onHome, stack }: {
+  menu: MenuEntry[]; current?: number; onBack?: () => void; onHome: () => void; stack?: boolean;
 }) {
   // A swipe can move to a section whose word is scrolled out of a narrow window.
   const nav = useRef<HTMLElement>(null);
   useEffect(() => { nav.current?.querySelector('.is-current')?.scrollIntoView({ block: 'nearest', inline: 'nearest' }); }, [current]);
   return <div className={`top-menu${stack ? ' is-stacked' : ''}`}>
-    <span className="home-strip" aria-hidden="true" />
+    <HomeStrip onHome={onHome} />
     <header className="home-top" data-tauri-drag-region data-no-swipe>
       <button type="button" className="home-back" aria-label="back" title="back" disabled={!onBack} onClick={onBack}><BackIcon /></button>
       <nav ref={nav} className="home-nav" aria-label="Main menu">
@@ -87,12 +91,17 @@ export function HomeScreen({ menu, sections, onBack }: { menu?: MenuEntry[]; sec
     el.addEventListener('wheel', onWheel, { passive: true });
     return () => el.removeEventListener('wheel', onWheel);
   }, []);
+  const toStart = () => {
+    const start = { left: 0, top: 0, behavior: 'smooth' } as const;
+    panorama.current?.scrollTo(start);
+    panorama.current?.parentElement?.scrollTo(start);
+  };
   const [focused, setFocused] = useState<{ section: string; name: string }>();
   let index = 0;
   return <div className="home">
-    {menu && <TopMenu menu={menu} onBack={onBack} stack />}
+    {menu && <TopMenu menu={menu} onBack={onBack} onHome={toStart} stack />}
     <div className="home-panorama" ref={panorama}>
-      {sections.map(section => <section key={section.title} className={`qp-section${section.alignEnd ? ' is-end' : ''}`}
+      {sections.map(section => <section key={section.title} className="qp-section"
         onFocus={event => setFocused({ section: section.title, name: event.target.closest('.qp-tile:not(.is-icon)')?.getAttribute('aria-label') ?? '' })}
         onBlur={() => setFocused(undefined)}>
         <h2 className={`qp-title${section.accent ? ' is-accent' : ''}`}>{section.title}</h2>
@@ -153,6 +162,27 @@ export function Section({ title, children }: { title: string; children: ReactNod
     <h2 className="section-title">{title}</h2>
     {children}
   </section>;
+}
+
+/** A section with the first few of a list; "see more" shows the rest in place. */
+export function MoreSection<T>({ title, items, first = 5, rows }: {
+  title: string; items: T[]; first?: number; rows: (items: T[]) => ReactNode;
+}) {
+  const [open, setOpen] = useState(false);
+  const root = useRef<HTMLDivElement>(null);
+  const toggled = useRef(false);
+  // The rows push the button away, so keys and the remote go on from the first new row.
+  useLayoutEffect(() => {
+    if (!toggled.current) return;
+    const target = open ? root.current?.querySelectorAll<HTMLElement>('.row')[first] : root.current?.querySelector<HTMLElement>('.section-more');
+    target?.focus({ preventScroll: true });
+    target?.scrollIntoView({ block: 'nearest' });
+  }, [open, first]);
+  return <div ref={root}><Section title={title}>
+    <List label={title}>{rows(open ? items : items.slice(0, first))}</List>
+    {items.length > first && <button type="button" className="text-link section-more" aria-expanded={open} aria-label={`see ${open ? 'less' : 'more'} ${title}`}
+      onClick={() => { toggled.current = true; setOpen(!open); }}>see {open ? 'less' : 'more'}</button>}
+  </Section></div>;
 }
 
 /* ---------- data states ---------- */
@@ -220,12 +250,47 @@ export function DataView({ state, empty, variant = 'rows', retryAfter = 30, onRe
   }
 }
 
+/* ---------- link box ---------- */
+
+/** A box for one link. `onAdd` rejects with a message to show. */
+export function LinkBox({ label, placeholder, onAdd }: { label: string; placeholder: string; onAdd: (link: string) => Promise<void> }) {
+  const [link, setLink] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [problem, setProblem] = useState('');
+  const add = async () => {
+    setBusy(true);
+    setProblem('');
+    try {
+      await onAdd(link);
+      setLink('');
+    } catch (error) {
+      setProblem((error as { message?: string } | undefined)?.message ?? "couldn't add this");
+    }
+    setBusy(false);
+  };
+  return <form className="link-box" data-no-swipe onSubmit={event => { event.preventDefault(); if (link.trim() && !busy) void add(); }}>
+    <div className="search-box"><input type="text" inputMode="url" value={link} placeholder={placeholder} aria-label={label} spellCheck={false} autoComplete="off"
+      autoCapitalize="off" onChange={event => { setLink(event.target.value); setProblem(''); }} />
+      <button type="submit" className="text-link" disabled={busy || !link.trim()}>{busy ? 'adding…' : 'add'}</button></div>
+    <p role="alert">{problem}</p>
+  </form>;
+}
+
 /* ---------- search box ---------- */
 
-export function SearchBox({ value, onChange, autoFocus }: { value: string; onChange: (value: string) => void; autoFocus?: boolean }) {
-  return <label className="search-box" data-no-swipe>
+/** Says why a playlist Spotify makes may be missing from search. `alone` when no playlist was found at all. */
+export function HiddenPlaylists({ alone }: { alone: boolean }) {
+  const note = <p className="page-note">Spotify hides some of the playlists it makes from search. To open one, paste its link in the search box.</p>;
+  return alone ? <Section title="playlists">{note}</Section> : note;
+}
+
+/** `status` is read out by screen readers and not shown, for example what a search found. */
+export function SearchBox({ value, onChange, autoFocus, status }: { value: string; onChange: (value: string) => void; autoFocus?: boolean; status?: string }) {
+  return <><label className="search-box" data-no-swipe>
     <SearchIcon />
     <input type="search" value={value} placeholder="type to search" autoFocus={autoFocus} spellCheck={false}
       aria-label="Search" onChange={event => onChange(event.target.value)} />
-  </label>;
+  </label>
+    <p className="visually-hidden" role="status">{status}</p>
+  </>;
 }

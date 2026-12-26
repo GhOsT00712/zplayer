@@ -6,6 +6,10 @@ export { useSection, useSongs, useAlbums, useArtists, type SectionKind } from '.
 export { useHistory } from './useHistory';
 export { useSearch, SEARCH_DEBOUNCE_MS } from './useSearch';
 export { useLiked } from './useLiked';
-export { useLibraryValue, usePlaylists, useAlbum, useArtist, type Value } from './useLibraryValue';
+export { useLibraryValue, usePlaylists, useSpotifyPlaylists, useAlbum, useArtist, type Value } from './useLibraryValue';
+export { useNewMusic } from './useNewMusic';
+export { useArtistReleases } from './useArtistReleases';
 export { usePlayback } from './usePlayback';
 export { useClipboardClientId, readClipboardClientId, copyText, type ClipboardReader } from './useClipboardClientId';
+export { useComingUp, type ComingUp } from './useComingUp';
+export { useUpNext } from './useUpNext';

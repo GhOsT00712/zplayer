@@ -1,11 +1,11 @@
-import { useLayoutEffect, useRef, useState, type CSSProperties } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from 'react';
 import { BackButton, RoundButton } from './Controls';
 import { FullscreenIcon, HeartIcon, NextIcon, PauseIcon, PlayIcon, PreviousIcon, QueueIcon, RepeatIcon, ShuffleIcon, VolumeIcon } from './Icons';
 import { useLayer } from './layer';
+import { UpNextFrom, UpNextList, UpNextPlaying, type UpNextPanel } from './UpNext';
 import './player.css';
 
 export interface TrackInfo { title: string; artist: string; album: string; art: string; durationMs: number }
-export interface UpNextItem { title: string; artist: string; art: string }
 export type RepeatMode = 'off' | 'all' | 'one';
 
 /**
@@ -91,31 +91,41 @@ export function MiniPlayer({ track, controls, onOpen }: { track: TrackInfo; cont
  * The playing window. As a `poster` (Windows and Mac) it matches now playing on the phones: the artist
  * in bold caps, the song title, then the cover. Otherwise (TV) the details sit beside the cover.
  */
-export function NowPlaying({ track, controls, background, upNext, poster, onClose, onPickUpNext, onArtist, onFullscreen }: {
+export function NowPlaying({ track, controls, background, upNext, poster, onClose, onArtist, onFullscreen }: {
   track: TrackInfo;
   controls: PlayerControls;
-  /** Leave out to hide the up next column (when the source can't list the queue). */
   background?: string;
-  upNext?: UpNextItem[];
+  /** The up next button and its list; leave out for neither. */
+  upNext?: UpNextPanel;
   poster?: boolean;
   onClose: () => void;
-  onPickUpNext?: (index: number) => void;
   /** Open the artist page (closes now playing). */
   onArtist?: () => void;
   /** Switch to the full-screen album-art mosaic. */
   onFullscreen?: () => void;
 }) {
-  const [queueOpen, setQueueOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
   useLayer(ref);
+  const nextButton = useRef<HTMLSpanElement>(null);
+  const nextList = useRef<HTMLElement>(null);
+  const nextOpen = !!upNext?.open;
+  // closing the list from inside it (Esc, Back): the keyboard goes on from its button
+  const wasOpen = useRef(nextOpen);
+  useEffect(() => {
+    const closed = wasOpen.current && !nextOpen;
+    wasOpen.current = nextOpen;
+    const at = document.activeElement;
+    if (closed && (at === document.body || nextList.current?.contains(at))) nextButton.current?.querySelector('button')?.focus({ preventScroll: true });
+  }, [nextOpen]);
   const progress = track.durationMs ? controls.positionMs / track.durationMs : 0;
-  return <div ref={ref} tabIndex={-1} className={`now${upNext ? '' : ' no-queue'}${poster ? ' is-poster' : ''}`} role="dialog" aria-modal="true" aria-label="Now playing">
+  return <div ref={ref} tabIndex={-1} className={`now${nextOpen && upNext!.layout === 'beside' ? ' next-beside' : ''}${poster ? ' is-poster' : ''}`} role="dialog" aria-modal="true" aria-label="Now playing">
     <Backdrop src={background ?? track.art} variant="now" />
 
     <BackButton onClick={onClose} variant="now" />
     <header className="now-top clear-back" data-tauri-drag-region data-no-swipe>
       <span className="t-meta">now playing</span>
       <span className="t-meta t-accent now-mode">{controls.modeLabel}</span>
+      {upNext && <span ref={nextButton} className="now-next-button"><RoundButton label="up next" onClick={upNext.onToggle} size="sm" active={nextOpen}><QueueIcon /></RoundButton></span>}
       {onFullscreen && <RoundButton label="full screen (F)" onClick={onFullscreen} size="sm"><FullscreenIcon /></RoundButton>}
     </header>
 
@@ -167,25 +177,15 @@ export function NowPlaying({ track, controls, background, upNext, poster, onClos
               style={{ '--p': controls.volume ?? 1 } as CSSProperties} aria-label="Volume" aria-valuetext={`${Math.round((controls.volume ?? 1) * 100)}%`}
               onChange={event => controls.onVolume?.(Number(event.target.value))} />
           </label>}
-          {upNext && <span className="now-queue-toggle">
-            <RoundButton label="up next" onClick={() => setQueueOpen(open => !open)} size="sm" active={queueOpen}><QueueIcon /></RoundButton>
-          </span>}
         </div>
       </section>
 
-      {upNext && <aside className={`now-next${queueOpen ? ' is-open' : ''}`} aria-label="Up next">
-        <h3 className="now-next-title">up next</h3>
-        {upNext.length ? <ol className="now-next-list stagger">
-          {upNext.map((item, i) => <li key={`${item.title}-${i}`} style={{ '--i': i } as CSSProperties}>
-            <button type="button" className="next-row" onClick={() => onPickUpNext?.(i)}>
-              <img src={item.art} alt="" />
-              <span className="next-copy">
-                <span className="next-title truncate">{item.title}</span>
-                <span className="t-meta truncate">{item.artist}</span>
-              </span>
-            </button>
-          </li>)}
-        </ol> : <p className="t-meta">end of queue</p>}
+      {upNext && (nextOpen || upNext.layout === 'over') && <aside ref={nextList} aria-label="Up next" inert={!nextOpen}
+        className={`now-next is-${upNext.layout}${nextOpen ? ' is-open' : ''}`} data-no-swipe>
+        <h2 className="now-next-title">up next</h2>
+        <UpNextFrom {...upNext} />
+        <UpNextPlaying {...upNext} track={track} />
+        <div className="now-next-scroll"><UpNextList {...upNext} /></div>
       </aside>}
     </div>
   </div>;

@@ -20,6 +20,8 @@ export interface PlaybackEngine {
   playSongs(uris: string[], index: number): Promise<void>;
   /** `index` is the song's place in the context when the caller knows it (App Remote needs it). */
   playContext(contextUri: string, offsetUri?: string, index?: number): Promise<void>;
+  /** Leaves the playing song where it is, with nothing after it. */
+  clearNext(): Promise<void>;
   toggle(): Promise<void>;
   next(): Promise<void>;
   previous(): Promise<void>;

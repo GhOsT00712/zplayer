@@ -100,7 +100,7 @@ button, [role="button"], a, img, svg { -webkit-user-select: none; user-select: n
      moves has to be re-blurred every frame, which is what makes phone GPUs stutter. */
   .backdrop-image { animation: fade-in 900ms ease backwards; }
   .home-panorama { gap: 18px; padding: 18px 0 24px var(--gutter); }
-  .qp-section, .qp-section.is-end { width: 100%; }
+  .qp-section { width: 100%; }
   .qp-title { margin-bottom: 8px; font-size: 34px; }
   .qp-tiles {
     --qp-cell: 80px;
@@ -143,6 +143,10 @@ button, [role="button"], a, img, svg { -webkit-user-select: none; user-select: n
 
 /* ---------- every size: phones, landscape and tablets ---------- */
 .home-back { display: none; }                                  /* the back gesture leaves the app */
+
+/* the other pages have no menu: the strip sits in their left margin, under the back button, whichever way the phone is held */
+.home-strip.is-alone { z-index: 5; top: calc(var(--inset-top) + var(--back-top, 12px) + var(--back-size, 48px) + 16px); width: 8px; height: 44px; background: var(--accent); }
+.home-strip::after { inset: -8px -20px -8px 0; }
 
 /* Touch targets reach Android's 48 px without changing how anything looks. */
 .text-link, .page-sub button, .action, .pn-side .round, .swatch { position: relative; }
@@ -270,9 +274,10 @@ button.pn-artist:active { color: var(--accent-text); }
 .pn-queue-title { margin: 0 0 4px; font: var(--w-light) var(--fs-pivot)/1.2 var(--font); text-transform: lowercase; }
 .pn-queue-list { flex: 1; min-height: 0; overflow-y: auto; scrollbar-width: none; touch-action: pan-y; } /* a sideways swipe closes up next */
 .pn-queue-list::-webkit-scrollbar { display: none; }
-.pn-next { list-style: none; margin: 0; padding: 0; }
+.pn-queue .next-from { flex: none; align-self: flex-start; min-height: 48px; margin: 0; }
+/* the clear button is as tall as a finger needs */
+.pn-queue .next-clear { min-height: 48px; padding: 0 8px; margin-right: -8px; }
 .pn-queue .next-row { padding: 7px 0; }
-.pn-queue .next-row.is-active .next-title { color: var(--accent-text); }
 .pn-queue-controls { flex: none; display: flex; align-items: center; justify-content: center; gap: 28px; padding-top: 12px; }
 .pnow:has(.pn-queue.is-open) .back-corner { z-index: 6; }
 /* while up next is open, now playing fades out so the list sits over the blurred art alone */

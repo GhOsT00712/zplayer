@@ -89,7 +89,7 @@
   flex: 1;
   min-height: 0;
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 340px;
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--s6);
   align-items: end;
   padding: var(--s2) var(--gutter) var(--s4);
@@ -122,46 +122,50 @@ button.now-artist { text-align: left; transition: color var(--t-fast); }
 .now-controls { display: flex; align-items: center; gap: var(--s2); }
 .now-spacer { flex: 1; }
 .now-volume { display: flex; align-items: center; gap: var(--s1); color: var(--text-2); }
-.now-queue-toggle { display: none; }
 
-.now-next { align-self: end; min-width: 0; max-height: 100%; overflow-y: auto; }
+/* beside the song (wide windows, TV); hidden, the song has the whole width */
+.now.next-beside .now-body { grid-template-columns: minmax(0, 1fr) 340px; grid-template-rows: minmax(0, 1fr); }
+.now-next { min-width: 0; min-height: 0; display: flex; flex-direction: column; }
+.now-next > * { flex: none; }
+.now-next > .now-next-scroll { flex: 1; min-height: 0; overflow-y: auto; } /* only the songs scroll: the heading and the song playing stay */
+.now-next.is-beside { align-self: stretch; animation: row-in var(--t-enter) var(--ease-enter) backwards; }
+.next-from { display: block; max-width: 100%; min-height: 40px; margin: 0 0 var(--s1); text-align: left; font: var(--w-light) 18px/1.3 var(--font); color: var(--text-2); }
+.next-from > span { display: block; }
+.next-from b { font-weight: inherit; color: var(--text); transition: color var(--t-fast); }
+@media (hover: hover) { .next-from:hover b { color: var(--accent-text); } }
+.next-head { display: flex; align-items: baseline; justify-content: space-between; gap: var(--s2); }
+.next-state { color: var(--text-2); }
+.next-state p { margin: 0 0 var(--s1); }
 .now-next-title { margin: 0 0 var(--s1); font: var(--w-light) 32px/1.2 var(--font); }
 .now-next-list { list-style: none; margin: 0; padding: 0; }
 .next-row { display: flex; align-items: center; gap: 12px; width: 100%; padding: 6px 0; }
 .next-row img { width: 48px; height: 48px; flex: none; }
-@media (hover: hover) { .next-row:hover .next-title { color: var(--accent-text); } }
+.next-row.is-active .next-title { color: var(--accent-text); }
+@media (hover: hover) { button.next-row:hover .next-title { color: var(--accent-text); } }
 .next-copy { min-width: 0; display: flex; flex-direction: column; }
 .next-title { font: var(--w-light) 18px/1.25 var(--font); transition: color var(--t-fast); }
 
-@media (max-width: 1100px) {
-  .now-body { grid-template-columns: minmax(0, 1fr); }
-  .now-queue-toggle { display: inline-flex; }
-  .now-next {
-    position: absolute;
-    top: 0; right: 0;
-    bottom: calc(68px + var(--s4)); /* stops above the controls row so the toggle stays reachable */
-    align-self: stretch;
-    overflow-y: auto;
-    width: min(360px, 85vw);
-    max-height: none;
-    padding: var(--s3);
-    background: var(--bar-bg);
-    transform: translateX(100%);
-    transition: transform 300ms var(--ease);
-    z-index: 2;
-  }
-  .now-next.is-open { transform: none; }
-  .seek-sm { width: 80px; }
+/* over the song (narrow windows): stops above the seek bar and the controls */
+.now-next.is-over {
+  position: absolute;
+  top: 0; right: 0;
+  bottom: 162px;
+  width: min(360px, 85vw);
+  padding: var(--s3);
+  background: var(--bar-bg);
+  transform: translateX(100%);
+  visibility: hidden;
+  transition: transform 300ms var(--ease), visibility 0s 300ms;
+  z-index: 2;
 }
+.now-next.is-over.is-open { transform: none; visibility: visible; transition: transform 300ms var(--ease); }
+@media (max-width: 1100px) { .seek-sm { width: 80px; } }
 
 @media (max-height: 700px) {
   .now-body { padding-bottom: var(--s2); }
+  .now-next.is-over { bottom: 138px; }
   .now-main { gap: var(--s2); }
 }
-
-/* sources that can't list the queue: one column, controls span the width */
-.now.no-queue .now-body { grid-template-columns: minmax(0, 1fr); }
-.now.no-queue .now-main { max-width: 980px; }
 
 /* the poster (Windows and Mac), like now playing on the phones: artist, song title, then the cover */
 .now.is-poster .now-track { flex-direction: column; align-items: stretch; gap: 0; }

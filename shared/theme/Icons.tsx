@@ -19,10 +19,12 @@ export const RepeatIcon = ({ one = false }: { one?: boolean }) => <Svg>
 export const HeartIcon = ({ filled = false }: { filled?: boolean }) => <Svg>
   <path d="M12 19.5s-7.5-4.4-7.5-9.6A4.2 4.2 0 0 1 12 7.3a4.2 4.2 0 0 1 7.5 2.6c0 5.2-7.5 9.6-7.5 9.6z" fill={filled ? 'currentColor' : 'none'} />
 </Svg>;
+export const NoteIcon = () => <Svg><path d="M9.5 17.5V6l9-2v11.5" /><circle cx="7" cy="17.5" r="2.5" fill="currentColor" /><circle cx="16" cy="15.5" r="2.5" fill="currentColor" /></Svg>;
 export const VolumeIcon = () => <Svg><path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z" /><path d="M15.5 9a4 4 0 0 1 0 6M18 6.5a7.5 7.5 0 0 1 0 11" /></Svg>;
 export const BackIcon = () => <Svg strokeWidth="2.4"><path d="M18.5 12H6M11.5 6.5 6 12l5.5 5.5" /></Svg>;
 export const QueueIcon = () => <Svg><path d="M4 7h11M4 12h11M4 17h7M18 14v6M15 17h6" /></Svg>;
 export const PlusIcon = () => <Svg><path d="M12 6v12M6 12h12" /></Svg>;
+export const CloseIcon = () => <Svg><path d="M7 7l10 10M17 7 7 17" /></Svg>;
 export const CheckIcon = () => <Svg><path d="M6 12.5l4 4 8-9" /></Svg>;
 export const PinIcon = ({ filled = false }: { filled?: boolean }) => <Svg><path d="M9 4h6l-1 5 3 3H7l3-3zM12 12v8" fill={filled ? 'currentColor' : 'none'} /></Svg>;
 export const SearchIcon = () => <Svg><circle cx="10.5" cy="10.5" r="6" /><path d="m15 15 5 5" /></Svg>;

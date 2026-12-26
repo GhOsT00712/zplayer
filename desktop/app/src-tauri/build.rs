@@ -4,6 +4,7 @@ fn main() {
             "auth_settings",
             "auth_restore",
             "auth_scopes",
+            "auth_client_id",
             "auth_login",
             "auth_logout",
             "spotify_sdk_token",

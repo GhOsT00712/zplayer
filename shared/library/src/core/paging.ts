@@ -11,9 +11,13 @@ export interface PagerState<T> {
 /**
  * Infinite-list state without React: loads a page at a time, never two at once, and can reload while
  * keeping as many rows as were already on screen (so a sync refresh does not jump the scroll position).
+ *
+ * A page can have nothing to show (nulls, episodes, local files) while more follow. The list then stays
+ * open, and whoever shows it asks for the next page, so a list nobody looks at reads no further.
  */
 export function createPager<T>(load: (offset: number) => Promise<Page<T>>) {
-  let state: PagerState<T> = { items: [], loading: false, done: false };
+  const fresh: PagerState<T> = { items: [], loading: false, done: false };
+  let state = fresh;
   let next: number | null = 0;
   let generation = 0;
   const listeners = new Set<() => void>();
@@ -25,12 +29,13 @@ export function createPager<T>(load: (offset: number) => Promise<Page<T>>) {
   async function loadMore() {
     if (state.loading || next === null) return;
     const mine = generation;
+    const from = next;
     set({ loading: true, error: undefined });
     try {
-      const page = await load(next);
+      const page = await load(from);
       if (mine !== generation) return;
-      next = page.next;
-      set({ items: [...state.items, ...page.items], loading: false, done: page.next === null });
+      next = page.next === from ? null : page.next; // a page that points at itself would never end
+      set({ items: [...state.items, ...page.items], loading: false, done: next === null });
     } catch (error) {
       if (mine === generation) set({ loading: false, error });
     }
@@ -47,7 +52,7 @@ export function createPager<T>(load: (offset: number) => Promise<Page<T>>) {
     reset() {
       generation += 1;
       next = 0;
-      state = { items: [], loading: false, done: false };
+      state = fresh;
       listeners.forEach((listener) => listener());
       return loadMore();
     },

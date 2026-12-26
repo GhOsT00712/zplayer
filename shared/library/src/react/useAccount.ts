@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
-import { missingScopes } from '../core/spotify/me';
-import { messageOf, type Failure } from '../core/model';
+import { missingScopes, TOP_SCOPE } from '../core/spotify/me';
+import { messageOf } from '../core/model';
+import { connectAgain, signIn as connect } from './connect';
 import { useLibraryContext } from './LibraryProvider';
 
 export type AccountStatus =
@@ -8,26 +9,28 @@ export type AccountStatus =
   /** `cause` is the raw error, so a sign-in screen can turn it into a setup fix (explainSignInError). */
   | { kind: 'signed-out'; error?: string; cause?: unknown }
   | { kind: 'reconnect'; missing: string[] }
-  | { kind: 'signed-in' };
+  /** `topArtists`: this sign-in also lets new music use what they play elsewhere in Spotify. */
+  | { kind: 'signed-in'; topArtists: boolean };
 
 /**
  * Sign-in state. Users signed in before `user-library-modify` existed get `reconnect`: the app asks
  * them to connect again so liking works.
  *
- * A new sign-in is tested with one Web API call before the app counts as signed in, so a setup
+ * The native side tests a new sign-in with one Web API call before it saves it, so a setup
  * problem (most often an account missing from the developer app's User Management) shows on the
  * sign-in screen instead of as failures once the library loads.
  */
 export function useAccount() {
-  const { auth, transport } = useLibraryContext();
+  const { auth, library } = useLibraryContext();
   const [status, setStatus] = useState<AccountStatus>({ kind: 'loading' });
   const [busy, setBusy] = useState(false);
 
   const check = useCallback(async () => {
     try {
       if (!(await auth.restore())) return setStatus({ kind: 'signed-out' });
-      const missing = missingScopes(await auth.scopes());
-      setStatus(missing.length ? { kind: 'reconnect', missing } : { kind: 'signed-in' });
+      const granted = await auth.scopes();
+      const missing = missingScopes(granted);
+      setStatus(missing.length ? { kind: 'reconnect', missing } : { kind: 'signed-in', topArtists: granted.includes(TOP_SCOPE) });
     } catch (error) {
       setStatus({ kind: 'signed-out', error: messageOf(error), cause: error });
     }
@@ -39,17 +42,7 @@ export function useAccount() {
     async (clientId: string) => {
       setBusy(true);
       try {
-        await auth.signIn(clientId);
-        try {
-          await transport.call('/me');
-        } catch (error) {
-          // Spotify refuses accounts the developer app doesn't list: undo the sign-in and say why.
-          // Anything else (a dropped connection) doesn't mean the setup is wrong, so carry on.
-          if ((error as Partial<Failure> | undefined)?.status === 403) {
-            await auth.signOut().catch(() => {});
-            throw error;
-          }
-        }
+        await connect(auth, library, clientId);
         await check();
       } catch (error) {
         setStatus({ kind: 'signed-out', error: messageOf(error), cause: error });
@@ -57,14 +50,20 @@ export function useAccount() {
         setBusy(false);
       }
     },
-    [auth, transport, check],
+    [auth, library, check],
   );
 
-  const signOut = useCallback(async () => {
-    await auth.signOut();
-    setStatus({ kind: 'signed-out' });
-  }, [auth]);
+  /** Throws when it didn't work, with the current sign-in as it was. The TV signs in through the phone instead. */
+  const reconnect = useCallback(async () => {
+    await connectAgain(auth, library);
+    await check();
+  }, [auth, library, check]);
 
-  return { status, busy, signIn, signOut, settings: auth.settings,
+  const signOut = useCallback(async () => {
+    await (library ? library.changeAccount(() => auth.signOut()) : auth.signOut());
+    setStatus({ kind: 'signed-out' });
+  }, [auth, library]);
+
+  return { status, busy, signIn, signOut, reconnect: auth.clientId ? reconnect : undefined, settings: auth.settings,
     openDashboard: auth.openDashboard ? () => auth.openDashboard!() : undefined };
 }

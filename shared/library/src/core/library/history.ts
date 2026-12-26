@@ -11,8 +11,9 @@ export async function recordPlay(db: IDBDatabase, song: Song, now = Date.now()):
 }
 
 /** Pick up plays from other devices: add what Spotify lists that our own log lacks. */
-export async function mergeRecentPlays(db: IDBDatabase, transport: Transport): Promise<number> {
-  const fresh = newPlays(await allHistory(db), await fetchRecentlyPlayed(transport));
+export async function mergeRecentPlays(db: IDBDatabase, transport: Transport) {
+  const { entries, playlists } = await fetchRecentlyPlayed(transport);
+  const fresh = newPlays(await allHistory(db), entries);
   await addHistory(db, fresh);
-  return fresh.length;
+  return { added: fresh.length, playlists };
 }

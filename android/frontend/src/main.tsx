@@ -19,7 +19,7 @@ await startIos();
 /** The Android and iPhone apps: the Spotify app plays (App Remote) and the Web API serves the library. */
 function realRuntime() {
   const remote = new AppRemoteEngine(tauriTransport, tauriAuth.clientId);
-  const runtime: Runtime = { engine: remote, remote, clientId: tauriAuth.clientId, upcoming: () => remote.getSnapshot().upcoming };
+  const runtime: Runtime = { engine: remote, remote, clientId: tauriAuth.clientId };
   return { runtime, transport: tauriTransport, auth: tauriAuth as AuthPort };
 }
 

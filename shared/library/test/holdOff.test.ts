@@ -21,8 +21,11 @@ describe('what a 429 holds back in the desktop player', () => {
     expect(state()).toEqual({ commands: false, polling: false });
   });
 
-  it('a background request never holds back the play button', () => {
-    for (const from of ['library', 'poll'] as const) hold.failed(slow(20), from);
+  it('the library holds back nothing here, and polling only itself', () => {
+    hold.failed(slow(20), 'library');
+    hold.failed(quota(36_000), 'library');
+    expect(state()).toEqual({ commands: false, polling: false });
+    hold.failed(slow(20), 'poll');
     expect(state()).toEqual({ commands: false, polling: true });
   });
 
@@ -33,7 +36,7 @@ describe('what a 429 holds back in the desktop player', () => {
     expect(state().polling).toBe(true);
     clock += 1_000;
     expect(state().polling).toBe(false);
-    hold.failed(quota(), 'library'); // no wait stated: still far slower than every four seconds
+    hold.failed(quota(), 'poll'); // no wait stated: still far slower than every four seconds
     clock += 14 * 60_000;
     expect(state()).toEqual({ commands: false, polling: true });
   });

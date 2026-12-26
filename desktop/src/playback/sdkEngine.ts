@@ -466,8 +466,9 @@ export class SdkEngine implements PlaybackEngine {
     if (playback) this.update({ playback: { ...playback, positionMs: ms } });
   }
 
+  /** One look at what a command did, even while the regular ones are paused. */
   private schedulePoll() {
-    window.setTimeout(() => void this.poll(), 650);
+    window.setTimeout(() => void this.poll(true), 650);
   }
 
   private applySdkState(state: SdkState | null, event: boolean) {
@@ -482,8 +483,10 @@ export class SdkEngine implements PlaybackEngine {
     this.update({ playback: state ? { song, playing: !state.paused, positionMs: state.position } : undefined });
   }
 
-  private async poll() {
+  private async poll(afterCommand = false) {
     const { mode } = this.snapshot;
+    // the look under way may be from before the command
+    if (this.pollInFlight && afterCommand) return this.schedulePoll();
     if (this.pollInFlight || (mode !== 'in-app playback' && mode !== 'remote control')) return;
     const revision = this.playbackRevision;
     const session = this.session;
@@ -495,7 +498,7 @@ export class SdkEngine implements PlaybackEngine {
         if (current()) this.applySdkState(state, false);
         return;
       }
-      if (this.holdOff.pollingWait()) return;
+      if (!afterCommand && this.holdOff.pollingWait()) return;
       const state = await this.api<{
         device: SpotifyDevice & { volume_percent?: number | null }; item?: SpotifyTrack; is_playing: boolean; progress_ms?: number;
         shuffle_state?: boolean; repeat_state?: 'off' | 'track' | 'context';

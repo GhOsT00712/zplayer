@@ -66,6 +66,22 @@ describe('a playlist found in search', () => {
     expect((await library.songs()).items).toEqual([]);
   });
 
+  it('searching, and opening an album or artist from it, adds nothing to the library', async () => {
+    const library = await createLibrary({ transport: spotify, db: await openLibraryDb('found-nothing-kept') });
+    spotify.foundAlbums = [album('al-Theirs')];
+    spotify.foundPlaylists = [playlist('theirs')];
+    spotify.foundArtists = [artist('ar-Bob')];
+    spotify.albums.set('al-Theirs', [song('t1', 'Theirs', ['Bob'])]);
+    spotify.releases.set('ar-Bob', [{ id: 'al-Theirs', name: 'Theirs', date: '2020' }]);
+    const found = library.search('x');
+    expect([(await found.albums()).items.length, (await found.playlists()).items.length, (await found.artists()).items.length]).toEqual([1, 1, 1]);
+    expect((await library.album('al-Theirs')).songs).toHaveLength(1);
+    expect((await library.artistReleases('ar-Bob')).items).toHaveLength(1);
+    await library.sync();
+    expect([(await library.songs()).items, (await library.albums()).items, (await library.artists()).items, await library.playlists()]).toEqual([[], [], [], []]);
+    expect(await library.artist('ar-Bob')).toBeUndefined();
+  });
+
   it('tells a refusal from a passing problem', () => {
     expect([403, 404].map((status) => playlistRefused({ status, message: '' }))).toEqual([true, true]);
     expect([429, 500, null].map((status) => playlistRefused({ status, message: '' }))).toEqual([false, false, false]);

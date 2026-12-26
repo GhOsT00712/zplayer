@@ -243,7 +243,7 @@ export function App({ engine, environment }: { engine: SdkEngine & PlaybackEngin
     menu={sections.map(s => ({ label: s.label, onClick: () => {
       const route = s.route ?? { kind: 'music', pivot: PIVOT.songs } as RouteName;
       if (!s.route && track) return setNowOpen(true);
-      if (s.label !== currentLabel || topRoute.kind === 'home' || (topRoute.kind === 'music' && s.route?.kind === 'music' && topRoute.pivot !== s.route.pivot)) {
+      if (s.label !== currentLabel || topRoute.kind !== route.kind) {
         setStack([...HOME, { key: nextKey.current++, route }]);
       }
     } }))} />;

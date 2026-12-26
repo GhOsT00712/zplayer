@@ -65,6 +65,7 @@ export function Hub({ title, items, initial = 0, brand, actions, background, foo
   const step = useCallback((delta: 1 | -1) => {
     const next = latest.current.active + delta;
     if (latest.current.onEdge && (next < 0 || next >= count)) return latest.current.onEdge(delta);
+    if (count < 2) return; // nowhere to go, and showing the same pane again would reload it
     noteFocus();
     setActive((next + count) % count);
     setDirection(delta > 0 ? 'next' : 'prev');

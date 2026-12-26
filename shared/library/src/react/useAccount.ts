@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { missingScopes, TOP_SCOPE } from '../core/spotify/me';
 import { messageOf } from '../core/model';
-import { connect, RefusedError } from './connect';
+import { connectAgain, signIn as connect } from './connect';
 import { useLibraryContext } from './LibraryProvider';
 
 export type AccountStatus =
@@ -16,12 +16,12 @@ export type AccountStatus =
  * Sign-in state. Users signed in before `user-library-modify` existed get `reconnect`: the app asks
  * them to connect again so liking works.
  *
- * A new sign-in is tested with one Web API call before the app counts as signed in, so a setup
+ * The native side tests a new sign-in with one Web API call before it saves it, so a setup
  * problem (most often an account missing from the developer app's User Management) shows on the
  * sign-in screen instead of as failures once the library loads.
  */
 export function useAccount() {
-  const { auth, transport } = useLibraryContext();
+  const { auth, library } = useLibraryContext();
   const [status, setStatus] = useState<AccountStatus>({ kind: 'loading' });
   const [busy, setBusy] = useState(false);
 
@@ -42,38 +42,27 @@ export function useAccount() {
     async (clientId: string) => {
       setBusy(true);
       try {
-        await connect(auth, transport, clientId);
+        await connect(auth, library, clientId);
         await check();
-      } catch (failure) {
-        const error = failure instanceof RefusedError ? failure.reason : failure;
+      } catch (error) {
         setStatus({ kind: 'signed-out', error: messageOf(error), cause: error });
       } finally {
         setBusy(false);
       }
     },
-    [auth, transport, check],
+    [auth, library, check],
   );
 
-  /**
-   * Signs in again to grant newer permissions, without signing out first: cancelling it leaves the
-   * current sign-in working. The TV doesn't offer it: it signs in through the phone.
-   */
+  /** Throws when it didn't work, with the current sign-in as it was. The TV signs in through the phone instead. */
   const reconnect = useCallback(async () => {
-    const clientId = await auth.clientId?.();
-    if (!clientId) throw new Error('Sign out, then connect again.');
-    try {
-      await connect(auth, transport, clientId);
-    } catch (failure) {
-      if (failure instanceof RefusedError) return setStatus({ kind: 'signed-out', error: messageOf(failure.reason), cause: failure.reason });
-      throw failure;
-    }
+    await connectAgain(auth, library);
     await check();
-  }, [auth, transport, check]);
+  }, [auth, library, check]);
 
   const signOut = useCallback(async () => {
-    await auth.signOut();
+    await (library ? library.changeAccount(() => auth.signOut()) : auth.signOut());
     setStatus({ kind: 'signed-out' });
-  }, [auth]);
+  }, [auth, library]);
 
   return { status, busy, signIn, signOut, reconnect: auth.clientId ? reconnect : undefined, settings: auth.settings,
     openDashboard: auth.openDashboard ? () => auth.openDashboard!() : undefined };

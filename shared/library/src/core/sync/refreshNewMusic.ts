@@ -6,6 +6,7 @@ import { getMeta } from '../store/db';
 import { allHistory } from '../store/history';
 import { loadNewMusic, saveNewMusic, type NewMusicState } from '../store/newMusic';
 import { allSongs } from '../store/songs';
+import { AccountChanged } from './accountGuard';
 import { syncIdle } from './syncLibrary';
 
 const MINUTE = 60_000;
@@ -57,7 +58,7 @@ async function orNothing<T>(load: Promise<T[]>, refusals?: number[]): Promise<T[
 export async function refreshNewMusic({ transport, db, canReadTop, signal, onChange, sleep = wait, now = Date.now }: NewMusicDeps): Promise<void> {
   const accountId = await getMeta<string>(db, 'accountId');
   const saved = await loadNewMusic(db);
-  if (!accountId || (saved?.pausedUntil ?? 0) > now()) return;
+  if (signal?.aborted || !accountId || (saved?.pausedUntil ?? 0) > now()) return;
   const state: NewMusicState = { version: 1, artists: [], ...saved, pausedUntil: undefined, pauseReason: undefined };
   const save = async () => !signal?.aborted && (await saveNewMusic(db, accountId, state));
   const isFresh = (at: number | undefined) => at !== undefined && Math.abs(now() - at) < CHECK_EVERY_MS;
@@ -95,6 +96,7 @@ export async function refreshNewMusic({ transport, db, canReadTop, signal, onCha
     }
     if (due.length) onChange?.();
   } catch (error) {
+    if (error instanceof AccountChanged) return; // nothing went wrong: the next sign-in checks for itself
     const seconds = retryAfterSeconds(error);
     const least = isQuotaExceeded(error) ? QUOTA_PAUSE_MS : PAUSE_MS;
     state.pausedUntil = now() + Math.max(least, (seconds ?? 0) * 1000);

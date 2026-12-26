@@ -37,7 +37,7 @@ export function StartPage({ ctx, limit = 9 }: { ctx: Ctx; limit?: number }) {
   const entries = history.items.slice(0, limit);
   const uris = history.items.map(entry => entry.song.uri);
   const historyTiles: HomeTile[] = entries.map(({ song }, i) => ({
-    key: `${song.id}-${i}`, label: `${song.title} · ${artistNames(song)}`, art: song.album.artwork, big: i === 0,
+    key: song.id, label: `${song.title} · ${artistNames(song)}`, art: song.album.artwork, big: i === 0,
     onClick: () => ctx.action(() => ctx.engine.playSongs(uris, i)),
   }));
 

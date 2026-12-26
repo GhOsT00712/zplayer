@@ -129,6 +129,52 @@ try {
   assert.notDeepEqual(await layout(), firstWall, 'reopening randomizes tile positions');
   await press('Escape', '.now-top button');
   await press('Escape', '.home-nav-item:first-child');
+  // New music: a tile opens its album, the last tile the full list, and Back returns to what was pressed.
+  const active = () => page.evaluate(() => document.activeElement.getAttribute('aria-label') ?? document.activeElement.textContent);
+  const walkTo = async tile => {
+    const path = [];
+    for (let i = 0; i < 30 && !await tile.evaluate(el => el === document.activeElement); i++) {
+      path.push(await active());
+      await page.keyboard.press('ArrowRight');
+    }
+    assert.ok(await tile.evaluate(el => el === document.activeElement), `not on the way: ${path.join(' > ')}`);
+  };
+  await press('ArrowDown', '.qp-tile');
+  const release = page.locator('.qp-section:nth-child(2) .qp-tile').first();
+  await walkTo(release);
+  const releaseName = await active();
+  await page.keyboard.press('Enter');
+  const albumTitle = page.locator('.page-head .page-title');
+  await albumTitle.waitFor();
+  assert.ok(releaseName.startsWith(await albumTitle.textContent()), releaseName);
+  await page.waitForSelector('.row');
+  await page.waitForTimeout(450);
+  await press('Escape', '.qp-section:nth-child(2) .qp-tile');
+  assert.equal(await active(), releaseName);
+  const all = page.getByRole('button', { name: 'all new music' });
+  await page.keyboard.press('ArrowRight');
+  await page.keyboard.press('ArrowDown'); // under the second release
+  assert.ok(await all.evaluate(el => el === document.activeElement));
+  await press('Enter', '.pivot-header');
+  await page.waitForSelector('.row');
+  assert.equal(await page.locator('.hub-title').textContent(), 'new music');
+  await press('ArrowDown', '.row');
+  await press('ArrowDown', 'li:nth-child(2) > .row');
+  const row = await active();
+  await page.keyboard.press('Enter');
+  await albumTitle.waitFor();
+  assert.ok(row.includes(await albumTitle.textContent()), row);
+  await page.waitForTimeout(450);
+  await press('Escape', 'li:nth-child(2) > .row');
+  await press('Escape', '.qp-section:nth-child(2) .qp-tile');
+  assert.equal(await active(), 'all new music');
+  // Playing from history moves that song to the front; the remote stays on it.
+  const played = page.locator('.qp-section:last-child .qp-tile').nth(1);
+  await walkTo(played);
+  const playedName = await active();
+  await page.keyboard.press('Enter');
+  await page.waitForFunction(name => document.querySelector('.qp-section:last-child .qp-tile').getAttribute('aria-label') === name, playedName);
+  assert.equal(await active(), playedName);
   // Sign out of the browser preview only.
   await page.locator('.home-nav-item').filter({ hasText: 'settings' }).click();
   await page.getByRole('button', { name: 'sign out', exact: true }).click();

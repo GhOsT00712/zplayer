@@ -1,16 +1,16 @@
-import type { PlaylistSummary, Song } from '../model';
+import type { PlaylistSummary, SearchResults, Song } from '../model';
 import { withBackoff, type Transport } from '../transport';
 import { createAccountGuard } from '../sync/accountGuard';
 import { refreshNewMusic, type NewMusicOptions } from '../sync/refreshNewMusic';
 import { loadNewMusic } from '../store/newMusic';
 import { newMusicView } from './newMusic';
 import { fetchArtistReleases, fetchSongArtist } from '../spotify/artists';
-import { addPlaylist, refreshSpotifyPlaylists, removePlaylist, spotifyPlaylists } from './spotifyPlaylists';
+import { addPlaylist, playlistIdOf, refreshSpotifyPlaylists, removePlaylist, spotifyPlaylists } from './spotifyPlaylists';
 import { checkVersion, forgetSongs, keepSongs, keptSongs } from './playlistSongs';
 import { createPlayingReader } from '../playback/playingReader';
 import type { Glimpse } from '../spotify/player';
-import { fetchPlaylist, fetchPlaylistSongs } from '../spotify/playlists';
-import { searchAll } from '../spotify/search';
+import { fetchPlaylist, fetchPlaylistSongs, playlistRefused } from '../spotify/playlists';
+import { matchPlaylists, searchAll, searchMorePlaylists, SEARCH_PAGE } from '../spotify/search';
 import { likedIds } from '../store/songs';
 import { allPlaylists } from '../store/playlists';
 import { openLibraryDb } from '../store/db';
@@ -24,6 +24,9 @@ export interface LibraryOptions {
   /** Open database; defaults to the shared IndexedDB one. */
   db?: IDBDatabase;
 }
+
+/** With fewer playlists than this, search asks for more in place of the blank ones. */
+const FEW_PLAYLISTS = 5;
 
 /** One library per signed-in app: sections, sync, like, history and search over one transport. */
 export async function createLibrary({ transport, db }: LibraryOptions) {
@@ -103,8 +106,27 @@ export async function createLibrary({ transport, db }: LibraryOptions) {
       const page = await fetchPlaylistSongs(transport, id, offset);
       return { items: page.items.map((entry) => entry.song), next: page.next };
     },
-    /** The best 10 songs, albums, playlists and artists on Spotify. Nothing it finds is added to the library. */
-    search: (query: string) => searchAll(transport, query),
+    /**
+     * The best 10 songs, albums, playlists and artists on Spotify. Nothing it finds is added to the library.
+     * Spotify leaves out the playlists it makes and private ones, so the ones known here come first. A playlist link finds that playlist, also one Spotify leaves out.
+     */
+    async search(query: string): Promise<SearchResults> {
+      const linked = playlistIdOf(query);
+      if (linked) {
+        const playlist = await fetchPlaylist(transport, linked).catch((error: unknown) => {
+          if (playlistRefused(error) || (error as { status?: number }).status === 400) return undefined;
+          throw error;
+        });
+        return { songs: [], albums: [], playlists: playlist ? [playlist] : [], artists: [], hidden: 0 };
+      }
+      const [found, { saved, fresh }, own] = await Promise.all([searchAll(transport, query), spotifyPlaylists(database), allPlaylists(database)]);
+      const known = matchPlaylists(query, [...saved, ...fresh, ...own]);
+      const once = (playlists: PlaylistSummary[]) => playlists.filter((playlist, i) => playlists.findIndex(({ id }) => id === playlist.id) === i);
+      let playlists = once([...known, ...found.playlists]);
+      // what was found already is worth showing even when this fails
+      if (found.hidden && playlists.length < FEW_PLAYLISTS) playlists = once([...playlists, ...await searchMorePlaylists(transport, query).catch(() => [])]);
+      return { ...found, playlists: playlists.slice(0, SEARCH_PAGE) };
+    },
     async like(song: Song) {
       await guard.action(transport, (mine) => like(database, mine, song));
       changed();

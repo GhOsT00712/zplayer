@@ -36,6 +36,19 @@ describe('playlists Spotify makes', () => {
     expect(await library.playlists()).toEqual([]); // the library itself is untouched
   });
 
+  it('are found in search, before the others, though Spotify leaves them out', async () => {
+    await sync();
+    const theirs = { id: THEIRS, name: 'Flash hits', owner: { id: 'other', display_name: 'Mira' }, items: { total: 3 } };
+    spotify.foundPlaylists = [null, theirs, { ...theirs, id: FLASH, name: 'Flash FM' }];
+    const found = async (query: string) => (await library.search(query)).playlists.map((p) => p.title);
+    expect(await found('flash')).toEqual(['Flash FM', 'Flash hits']);
+    spotify.foundPlaylists = [];
+    expect(await found('Flásh f')).toEqual(['Flash FM']);
+    expect(await found('radar release')).toEqual(['Release Radar']);
+    expect(await found('lash')).toEqual([]);
+    expect(await found('!')).toEqual([]);
+  });
+
   it('asks once a day, keeps them after they drop out of the recent plays, and picks up new covers', async () => {
     await sync();
     spotify.calls = [];

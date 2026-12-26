@@ -8,7 +8,7 @@ export { UpNextFrom, UpNextList, UpNextPlaying, type UpNextItem, type UpNextList
 export { ActionButton, BackButton, ConfirmButton, RoundButton, TitleBar, WindowControls } from './Controls';
 export { EmptyState, List, LoadingRow, Notice, Row, Tile, TileGrid } from './Lists';
 export { DetailPage, PageBackground, Route, Shell, usePageBackground } from './Page';
-export { DataView, HomeScreen, HomeStrip, LinkBox, MoreSection, SearchBox, Section, TextPage, TileStrip, TopMenu, Wordmark, type DataState, type HomeSection, type HomeTile, type MenuEntry } from './Screens';
+export { DataView, HiddenPlaylists, HomeScreen, HomeStrip, LinkBox, MoreSection, SearchBox, Section, TextPage, TileStrip, TopMenu, Wordmark, type DataState, type HomeSection, type HomeTile, type MenuEntry } from './Screens';
 export { SetupNote, SetupSteps, type SetupGuideStep, type SetupGuideValue } from './Setup';
 export { ThemeSwitch, accents, type Accent, type ThemeMode } from './ThemeSwitch';
 export { spacePressesButton, useLayer } from './layer';

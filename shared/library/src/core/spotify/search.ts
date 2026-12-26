@@ -1,4 +1,4 @@
-import type { ArtistSummary, SearchResults } from '../model';
+import type { ArtistSummary, PlaylistSummary, SearchResults } from '../model';
 import type { Transport } from '../transport';
 import {
   isSong, mapAlbumSummary, mapArtistSummary, mapPlaylistSummary, mapSong,
@@ -29,8 +29,27 @@ const rows = <R, T>(raw: RawPage<R | null> | undefined, map: (entry: R) => T | n
 
 const artists = (raw: RawResults) => rows(raw.artists, (artist) => (artist.id ? mapArtistSummary({ ...artist, id: artist.id }) : null));
 
+const blanks = (raw: RawResults) => (raw.playlists?.items ?? []).filter((playlist) => !playlist).length;
+
+/** The playlists after the first 10. */
+export const searchMorePlaylists = async (transport: Transport, query: string): Promise<PlaylistSummary[]> =>
+  rows((await request(transport, 'playlist', query, SEARCH_PAGE)).playlists, mapPlaylistSummary);
+
 export const searchArtists = async (transport: Transport, query: string, offset = 0): Promise<ArtistSummary[]> =>
   artists(await request(transport, 'artist', query, offset));
+
+const wordsOf = (text: string) => text.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().split(/[^\p{L}\p{M}\p{N}]+/u).filter(Boolean);
+
+/** The playlists whose name has every word of the query, the last ones perhaps half typed. "spotify" finds the ones it makes. */
+export function matchPlaylists(query: string, playlists: PlaylistSummary[]): PlaylistSummary[] {
+  const asked = wordsOf(query);
+  if (!asked.length) return [];
+  const found = playlists.filter(({ title, owner }) => {
+    const words = wordsOf(owner === 'Spotify' ? `${title} ${owner}` : title);
+    return asked.every((part) => words.some((word) => word.startsWith(part)));
+  });
+  return [...new Map(found.map((playlist) => [playlist.id, playlist])).values()];
+}
 
 /** The best 10 songs, albums, playlists and artists, in one request. */
 export async function searchAll(transport: Transport, query: string): Promise<SearchResults> {
@@ -40,5 +59,6 @@ export async function searchAll(transport: Transport, query: string): Promise<Se
     albums: rows(raw.albums, (album) => (album.id ? mapAlbumSummary({ ...album, id: album.id }) : null)),
     playlists: rows(raw.playlists, mapPlaylistSummary),
     artists: artists(raw),
+    hidden: blanks(raw),
   };
 }

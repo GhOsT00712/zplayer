@@ -278,6 +278,12 @@ export function LinkBox({ label, placeholder, onAdd }: { label: string; placehol
 
 /* ---------- search box ---------- */
 
+/** Says why a playlist Spotify makes may be missing from search. `alone` when no playlist was found at all. */
+export function HiddenPlaylists({ alone }: { alone: boolean }) {
+  const note = <p className="page-note">Spotify hides some of the playlists it makes from search. To open one, paste its link in the search box.</p>;
+  return alone ? <Section title="playlists">{note}</Section> : note;
+}
+
 /** `status` is read out by screen readers and not shown, for example what a search found. */
 export function SearchBox({ value, onChange, autoFocus, status }: { value: string; onChange: (value: string) => void; autoFocus?: boolean; status?: string }) {
   return <><label className="search-box" data-no-swipe>

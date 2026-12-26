@@ -6,6 +6,7 @@ export { PAGE_SIZE } from './library/queries';
 export { homeReleases } from './library/newMusic';
 export { fetchAccount, missingScopes, REQUIRED_SCOPES, TOP_SCOPE } from './spotify/me';
 export { playlistRefused } from './spotify/playlists';
+export { playlistIdOf } from './library/spotifyPlaylists';
 export { canFindArtist, isNameOnly } from './spotify/artists';
 export { createArtistLookup } from './library/artistLookup';
 export * from './spotify/player';

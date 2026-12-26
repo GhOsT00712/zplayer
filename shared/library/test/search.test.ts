@@ -39,8 +39,49 @@ describe('search requests', () => {
   });
 
   it('sends nothing for a blank query', async () => {
-    expect(await searchAll(spotify, '  ')).toEqual({ songs: [], albums: [], playlists: [], artists: [] });
+    expect(await searchAll(spotify, '  ')).toEqual({ songs: [], albums: [], playlists: [], artists: [], hidden: 0 });
     expect(spotify.calls).toEqual([]);
+  });
+});
+
+describe('playlists Spotify leaves out of search', () => {
+  const search = async (query: string) => {
+    const library = await createLibrary({ transport: spotify, db: await openLibraryDb(`left-out-${query}`) });
+    spotify.calls = [];
+    return library.search(query);
+  };
+  const blank = (n: number) => Array.from({ length: n }, () => null);
+
+  it('asks for ten more only when the blanks leave few', async () => {
+    spotify.foundPlaylists = [...blank(9), playlist('a'), playlist('a'), null, playlist('b')];
+    const found = await search('few');
+    expect([found.playlists.map((p) => p.id), found.hidden]).toEqual([['a', 'b'], 9]);
+    expect(spotify.calls).toHaveLength(2);
+    expect([sent(1).get('type'), sent(1).get('offset')]).toEqual(['playlist', '10']);
+    spotify.foundPlaylists = [null, ...Array.from({ length: 20 }, (_, i) => playlist(`p${i}`))];
+    expect((await search('enough')).playlists).toHaveLength(9);
+    expect(spotify.calls).toHaveLength(1);
+    spotify.foundPlaylists = [playlist('only')];
+    expect((await search('no blanks')).playlists).toHaveLength(1);
+    expect(spotify.calls).toHaveLength(1);
+  });
+
+  it('keeps what it has when asking for more fails', async () => {
+    spotify.foundPlaylists = [null, playlist('a')];
+    spotify.failOn = (path) => (path.includes('offset=10') ? { status: 500, message: 'down' } : undefined);
+    expect((await search('fails')).playlists.map((p) => p.id)).toEqual(['a']);
+  });
+
+  it('finds the playlist a link is for, and nothing when Spotify will not open it', async () => {
+    const id = '37i9dQZF1DXFlashFMRadi';
+    spotify.named.set(id, 'Flash FM');
+    const found = await search(`https://open.spotify.com/playlist/${id}?si=x`);
+    expect([found.playlists.map((p) => p.title), found.songs, found.hidden]).toEqual([['Flash FM'], [], 0]);
+    expect(spotify.calls).toEqual([`GET /playlists/${id}`]);
+    spotify.failOn = () => ({ status: 404, message: 'Not found' });
+    expect((await search(`spotify:playlist:${id}`)).playlists).toEqual([]);
+    spotify.failOn = () => ({ status: 500, message: 'down' });
+    await expect(search(`open.spotify.com/playlist/${id}`)).rejects.toMatchObject({ status: 500 });
   });
 });
 

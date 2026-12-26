@@ -42,7 +42,7 @@
 @media (hover: hover) { .tile:hover .tile-title { color: var(--accent-text); } }
 
 /* ---------- empty and notice ---------- */
-.empty { margin: var(--s2) 0; font: var(--w-light) 24px/1.3 var(--font); color: var(--text-2); }
+.empty { overflow-wrap: anywhere; margin: var(--s2) 0; font: var(--w-light) 24px/1.3 var(--font); color: var(--text-2); }
 .notice { max-width: 620px; padding: var(--s3) 0; border-top: 1px solid var(--line); }
 .notice-title { margin: 0 0 var(--s1); font: var(--w-light) 28px/1.2 var(--font); }
 .notice-body { margin: 0 0 var(--s3); color: var(--text-2); }

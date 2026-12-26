@@ -124,6 +124,8 @@ export interface SearchResults {
   albums: AlbumSummary[];
   playlists: PlaylistSummary[];
   artists: ArtistSummary[];
+  /** Playlists Spotify left blank: the ones it makes itself. */
+  hidden: number;
 }
 
 export interface Device {

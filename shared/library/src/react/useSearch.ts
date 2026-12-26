@@ -4,7 +4,7 @@ import { useLibraryValue, type Value } from './useLibraryValue';
 
 export const SEARCH_DEBOUNCE_MS = 450;
 
-const nothing: SearchResults = { songs: [], albums: [], playlists: [], artists: [] };
+const nothing: SearchResults = { songs: [], albums: [], playlists: [], artists: [], hidden: 0 };
 
 /** The best 10 songs, albums, playlists and artists on Spotify, in one request once typing pauses. `data.query` is what they answer. */
 export function useSearch(text: string): Value<SearchResults & { query: string }> {

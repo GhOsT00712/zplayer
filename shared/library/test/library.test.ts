@@ -1,6 +1,6 @@
 import 'fake-indexeddb/auto';
 import { beforeEach, describe, expect, it } from 'vitest';
-import { createLibrary, missingScopes, openLibraryDb, type Library } from '../src/core';
+import { createLibrary, missingScopes, openLibraryDb, REQUIRED_SCOPES, TOP_SCOPE, type Library } from '../src/core';
 import { FakeSpotify, song } from './fakeSpotify';
 
 let n = 0;
@@ -244,6 +244,10 @@ describe('search and scopes', () => {
     expect(spotify.calls.at(-1)).toContain('limit=10');
     expect((await library.search('hit', 20)).next).toBeNull();
     expect((await library.search('  ')).items).toEqual([]);
+  });
+
+  it('never asks anyone to connect again for the top-artists permission', () => {
+    expect([...REQUIRED_SCOPES]).not.toContain(TOP_SCOPE);
   });
 
   it('detects missing scopes', () => {

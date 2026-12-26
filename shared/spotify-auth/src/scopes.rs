@@ -11,6 +11,8 @@ pub const SHARED: &[&str] = &[
     "user-library-read",
     "user-library-modify",
     "user-read-recently-played",
+    // Optional: ranks artists for new music. The apps work without it.
+    "user-top-read",
 ];
 
 /// Windows plays through the Web Playback SDK.
@@ -30,10 +32,12 @@ mod tests {
     use super::*;
 
     #[test]
-    fn includes_library_modify_and_drops_removed_scopes() {
+    fn includes_library_modify_and_top_read_and_drops_follow_read() {
         let scopes = scope_string(WINDOWS_EXTRA);
         assert!(scopes.contains("user-library-modify") && scopes.contains("streaming"));
-        assert!(!scopes.contains("user-top-read") && !scopes.contains("user-follow-read"));
+        assert!(scopes.contains("user-top-read") && !scopes.contains("user-follow-read"));
+        // the TV pairs with the shared list alone
+        assert!(scope_string(&[]).contains("user-top-read"));
         assert!(scope_string(ANDROID_EXTRA).contains("app-remote-control"));
     }
 }

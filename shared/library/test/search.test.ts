@@ -1,0 +1,57 @@
+import 'fake-indexeddb/auto';
+import { beforeEach, describe, expect, it } from 'vitest';
+import { searchAlbums } from '../src/core';
+import { searchAll, searchPlaylists } from '../src/core/spotify/search';
+import { FakeSpotify, song } from './fakeSpotify';
+
+let spotify: FakeSpotify;
+beforeEach(() => { spotify = new FakeSpotify(); });
+
+const album = (id: string) => ({ id, name: id, album_type: 'album', artists: [{ id: 'ar-Bob', name: 'Bob' }] });
+const playlist = (id: string) => ({ id, name: id, owner: { id: 'other', display_name: 'Mira' }, items: { total: 3 } });
+const artist = (id: string) => ({ id, name: id, images: [{ url: `big-${id}`, width: 640 }, { url: `img-${id}`, width: 320 }] });
+/** The parameters of the nth request. */
+const sent = (n: number) => new URL(spotify.calls.at(n)!.replace('GET ', ''), 'https://x').searchParams;
+
+describe('search requests', () => {
+  it('reads the first page of all four types in one request, without the null entries', async () => {
+    spotify.liked = [song('hit')];
+    spotify.foundAlbums = [album('a'), null, album('b')];
+    spotify.foundPlaylists = [null, playlist('p')];
+    spotify.foundArtists = [artist('x'), { id: 'y', name: 'y', images: [] }];
+    const found = await searchAll(spotify, ' hit ');
+    expect(spotify.calls).toHaveLength(1);
+    expect([sent(0).get('type'), sent(0).get('q'), sent(0).get('limit')]).toEqual(['track,album,playlist,artist', 'hit', '10']);
+    expect(found.songs.items.map((s) => s.id)).toEqual(['hit']);
+    expect(found.albums.items.map((a) => a.id)).toEqual(['a', 'b']);
+    expect(found.playlists.items).toEqual([
+      { id: 'p', uri: 'spotify:playlist:p', title: 'p', owner: 'Mira', snapshotId: undefined, total: 3, artwork: undefined },
+    ]);
+    expect(found.artists.items).toEqual([{ id: 'x', name: 'x', artwork: 'img-x' }, { id: 'y', name: 'y', artwork: undefined }]);
+  });
+
+  it('counts null entries in the next offset, so the following page repeats nothing', async () => {
+    spotify.foundPlaylists = [null, ...Array.from({ length: 14 }, (_, i) => playlist(`p${i}`))];
+    const first = await searchPlaylists(spotify, 'x');
+    expect([first.items.length, first.next]).toEqual([9, 10]);
+    const second = await searchPlaylists(spotify, 'x', 10);
+    expect([second.items.length, second.next]).toEqual([5, null]);
+    expect([sent(1).get('type'), sent(1).get('offset')]).toEqual(['playlist', '10']);
+  });
+
+  it("stays inside Spotify's limits: 250 characters and 1,000 results", async () => {
+    spotify.foundAlbums = Array.from({ length: 1200 }, (_, i) => album(`a${i}`));
+    expect((await searchAlbums(spotify, 'x', 980)).next).toBe(990);
+    expect((await searchAlbums(spotify, 'x', 990)).next).toBeNull();
+    await searchAlbums(spotify, 'y'.repeat(300));
+    expect(sent(-1).get('q')).toHaveLength(250);
+    // the cut never lands inside an emoji, which could not be sent
+    await searchAlbums(spotify, `y${'🎵'.repeat(300)}`);
+    expect([...sent(-1).get('q')!]).toHaveLength(250);
+  });
+
+  it('sends nothing for a blank query', async () => {
+    expect(await searchAlbums(spotify, '  ')).toEqual({ items: [], next: null });
+    expect(spotify.calls).toEqual([]);
+  });
+});

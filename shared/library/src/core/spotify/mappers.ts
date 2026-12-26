@@ -1,8 +1,8 @@
-import type { AlbumSummary, ArtistRef, Playlist, Song } from '../model';
+import type { AlbumSummary, ArtistRef, ArtistSummary, Playlist, PlaylistSummary, Song } from '../model';
 
 /* Loose shapes of what Spotify returns. Only the fields we read. */
 export interface RawImage { url: string; width?: number | null }
-export interface RawArtist { id?: string | null; name: string }
+export interface RawArtist { id?: string | null; name: string; images?: RawImage[] }
 export interface RawAlbum {
   id?: string | null;
   name: string;
@@ -84,16 +84,27 @@ export function mapAlbumSummary(raw: RawAlbum & { id: string }): AlbumSummary {
   };
 }
 
-export function mapPlaylist(raw: RawPlaylist, accountId: string): Playlist {
+export const mapArtistSummary = (raw: RawArtist & { id: string }): ArtistSummary =>
+  ({ id: raw.id, name: raw.name, artwork: pickImage(raw.images) });
+
+export function mapPlaylistSummary(raw: RawPlaylist): PlaylistSummary {
   return {
     id: raw.id,
     uri: raw.uri ?? `spotify:playlist:${raw.id}`,
     title: raw.name,
     owner: raw.owner?.display_name ?? raw.owner?.id,
-    readable: raw.owner?.id === accountId || raw.collaborative === true,
     snapshotId: raw.snapshot_id,
-    total: raw.items?.total ?? raw.tracks?.total ?? 0,
+    total: raw.items?.total ?? raw.tracks?.total,
     artwork: pickImage(raw.images),
+  };
+}
+
+export function mapPlaylist(raw: RawPlaylist, accountId: string): Playlist {
+  const summary = mapPlaylistSummary(raw);
+  return {
+    ...summary,
+    readable: raw.owner?.id === accountId || raw.collaborative === true,
+    total: summary.total ?? 0,
   };
 }
 

@@ -58,16 +58,25 @@ export interface Artist {
   songCount: number;
 }
 
-export interface Playlist {
+/** An artist as Spotify lists it, in the library or not. */
+export interface ArtistSummary extends ArtistRef { artwork?: string }
+
+/** Any playlist on Spotify: your own, or one found in search. */
+export interface PlaylistSummary {
   id: string;
   title: string;
   owner?: string;
-  /** Created by the user or collaborative: its songs can be read. */
-  readable: boolean;
   snapshotId?: string;
-  total: number;
+  total?: number;
   artwork?: string;
   uri: string;
+}
+
+/** A playlist from your Spotify library. */
+export interface Playlist extends PlaylistSummary {
+  /** Created by the user or collaborative: sync reads its songs and the library lists it. */
+  readable: boolean;
+  total: number;
 }
 
 export interface HistoryEntry {

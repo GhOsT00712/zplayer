@@ -23,6 +23,10 @@ export class FakeSpotify implements Transport {
   playlists: { id: string; name: string; owner: string; collaborative?: boolean; snapshot: string; songs: FakeTrack[] }[] = [];
   albums = new Map<string, FakeTrack[]>();
   recent: { track: FakeTrack; at: string }[] = [];
+  /** What search finds besides songs, as Spotify sends it: playlist results can hold nulls. */
+  foundAlbums: unknown[] = [];
+  foundPlaylists: unknown[] = [];
+  foundArtists: unknown[] = [];
   /** Releases by artist id, in the order Spotify would return them. */
   releases = new Map<string, FakeRelease[]>();
   top: { short_term: string[]; medium_term: string[] } = { short_term: [], medium_term: [] };
@@ -108,7 +112,13 @@ export class FakeSpotify implements Transport {
     if (url.pathname === '/search') {
       const q = url.searchParams.get('q')!.toLowerCase();
       const all = [...this.liked, ...this.playlists.flatMap((p) => p.songs)].filter((t) => t.name.toLowerCase().includes(q));
-      return { tracks: page(all.map(track), '/search') } as T;
+      const types = url.searchParams.get('type')!.split(',');
+      return {
+        ...(types.includes('track') && { tracks: page(all.map(track), '/search') }),
+        ...(types.includes('album') && { albums: page(this.foundAlbums, '/search') }),
+        ...(types.includes('playlist') && { playlists: page(this.foundPlaylists, '/search') }),
+        ...(types.includes('artist') && { artists: page(this.foundArtists, '/search') }),
+      } as T;
     }
     if (url.pathname === '/me/player/recently-played') {
       return { items: this.recent.map((r) => ({ track: track(r.track), played_at: r.at })) } as T;

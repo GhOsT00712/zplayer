@@ -5,7 +5,7 @@ export { createLibrary, type Library, type LibraryOptions } from './library';
 export { PAGE_SIZE } from './library/queries';
 export { homeReleases } from './library/newMusic';
 export { fetchAccount, missingScopes, REQUIRED_SCOPES, TOP_SCOPE } from './spotify/me';
-export { SEARCH_PAGE } from './spotify/search';
+export { SEARCH_PAGE, searchAlbums } from './spotify/search';
 export * from './spotify/player';
 export { mapAlbumSummary, mapSong, isSong, type RawTrack } from './spotify/mappers';
 export { shouldSyncOnForeground } from './sync/syncLibrary';

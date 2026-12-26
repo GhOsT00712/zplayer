@@ -1,5 +1,5 @@
 import type { AuthPort } from '@zplayer/library/react';
-import { REQUIRED_SCOPES, type Song } from '@zplayer/library';
+import { REQUIRED_SCOPES, TOP_SCOPE, type Song } from '@zplayer/library';
 import { FakeEngine } from './fakeEngine';
 import { FakeSpotify, MOCK_ACCOUNT } from './fakeSpotify';
 import { albums, allSongs, playlists as mockPlaylists, type MockSong } from '../shared/data';
@@ -28,7 +28,7 @@ export function mockRuntime() {
     restore: async () => true,
     signIn: async () => {},
     signOut: async () => {},
-    scopes: async () => [...REQUIRED_SCOPES],
+    scopes: async () => [...REQUIRED_SCOPES, TOP_SCOPE],
   };
   const runtime = { engine, fake, upcoming: () => engine.upcoming };
   void MOCK_ACCOUNT;

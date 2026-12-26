@@ -5,6 +5,7 @@ export type RouteName =
   | { kind: 'home' }
   | { kind: 'music'; pivot?: number }
   | { kind: 'search' }
+  | { kind: 'new-music' }
   | { kind: 'devices' }
   | { kind: 'settings' }
   | { kind: 'diagnostics' }

@@ -43,6 +43,12 @@ body .mosaic-card { max-width: 1000px; }
 .qp-title { font-size: 42px; margin-bottom: 12px; color: var(--text-2); }
 .home .qp-tiles { --qp-cell: 101px; gap: 5px; }
 
+/* Four groups don't fit across 1280: home scrolls sideways, edge to edge, and what has the focus
+   stops inside the safe area. */
+.shell.has-menu .home-panorama { overflow-x: auto; overflow-y: hidden; scrollbar-width: none; margin-inline: calc(-1 * var(--side)); padding-inline: var(--side); scroll-padding-inline: var(--side); }
+.home-panorama::-webkit-scrollbar { display: none; }
+.qp-tile.is-text .qp-tile-label { font-size: 18px; }
+
 .now-art { width: 214px; }
 .page-head { margin-block: 12px; }
 .text-link { margin-right: 28px; font-size: 24px; }

@@ -14,6 +14,7 @@ import { ArtistPage } from '@zplayer/desktop-ui/screens/ArtistPage';
 import type { Ctx } from '@zplayer/desktop-ui/screens/common';
 import { DiagnosticsPage } from './screens/DiagnosticsPage';
 import { MusicHub } from '@zplayer/desktop-ui/screens/MusicHub';
+import { NewMusicHub } from '@zplayer/desktop-ui/screens/NewMusicHub';
 import { PlaylistPage } from '@zplayer/desktop-ui/screens/PlaylistPage';
 import { SearchHub } from '@zplayer/desktop-ui/screens/SearchHub';
 import { SettingsPage } from './screens/SettingsPage';
@@ -250,6 +251,7 @@ export function App({ engine, environment }: { engine: SdkEngine & PlaybackEngin
       case 'home': return <StartPage ctx={ctx} />;
       case 'music': return <MusicHub ctx={ctx} pivot={route.pivot} />;
       case 'search': return <SearchHub ctx={ctx} />;
+      case 'new-music': return <NewMusicHub ctx={ctx} />;
       case 'settings': return <SettingsPage ctx={{ ...ctx, engine, snapshot }} onSignOut={account.signOut} />;
       case 'diagnostics': return <DiagnosticsPage snapshot={snapshot} environment={environment} onBack={back} />;
       case 'album': return <AlbumPage ctx={ctx} id={route.id} name={route.name} artwork={route.artwork} />;

@@ -1,7 +1,7 @@
 // The browser preview's Spotify: the library's transport answering from the design mock's invented
 // library (../shared/data.ts), so the real screens and hooks run in a plain browser.
 import type { Method, Transport } from '@zplayer/library';
-import { albums, allSongs, devices as mockDevices, likedSongs, playlists, recentlyPlayed, type MockSong } from '../shared/data';
+import { albums, allSongs, devices as mockDevices, likedSongs, playlists, recentlyPlayed, topArtists, type MockSong } from '../shared/data';
 
 export const MOCK_ACCOUNT = { id: 'mock-user-01', display_name: 'Alex Rivera', product: 'premium' };
 
@@ -63,6 +63,18 @@ export class FakeSpotify implements Transport {
         tracks: { items: found.tracks.map(song => raw(song, false)), next: null },
       } as T;
     }
+    const releases = /^\/artists\/([^/]+)\/albums$/.exec(url.pathname);
+    if (releases) {
+      // the last album of each artist came out lately, a few days apart
+      const own = albums.filter(a => a.artist.id === releases[1]);
+      const n = Number(releases[1]!.slice(2));
+      return page(own.filter(a => a.kind === url.searchParams.get('include_groups')).map(a => ({
+        id: a.id, name: a.title, album_type: a.kind, images: [{ url: a.art, width: 300 }], artists: [{ id: a.artist.id, name: a.artist.name }],
+        ...(a === own.at(-1) ? { release_date: new Date(Date.now() - (n * 5 + 1) * 86_400_000).toISOString().slice(0, 10), release_date_precision: 'day' }
+          : { release_date: String(a.year), release_date_precision: 'year' }),
+      }))) as T;
+    }
+    if (url.pathname === '/me/top/artists') return page(topArtists.map(a => ({ id: a.id, name: a.name }))) as T;
     const track = /^\/tracks\/([^/]+)$/.exec(url.pathname);
     if (track) return raw(byId.get(track[1]!) ?? allSongs[0]!) as T;
     if (url.pathname === '/search') {

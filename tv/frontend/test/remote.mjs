@@ -31,7 +31,15 @@ try {
     const menu = await page.locator('.home-nav').boundingBox();
     assert.equal(arrow.y, 36 * width / 1280);
     assert.ok(menu.y >= arrow.y + arrow.height && menu.y < box.height * .1);
-    assert.ok(await page.locator('.home-panorama').evaluate(el => el.scrollWidth <= el.clientWidth));
+    // Home is wider than the screen: Right walks to the last group and brings it inside the safe area.
+    await page.waitForSelector('.qp-section:nth-child(2) .qp-tile');
+    assert.equal(await page.locator('.qp-section:nth-child(2) .qp-title').textContent(), 'new music');
+    const last = page.locator('.qp-section:last-child .qp-tile').last();
+    for (let i = 0; i < 20 && !await last.evaluate(el => el === document.activeElement); i++) await page.keyboard.press('ArrowRight');
+    const edge = await last.boundingBox();
+    assert.ok(edge.x + edge.width <= width * (1 - 48 / 1280), 'the last tile stays inside the safe area');
+    for (let i = 0; i < 20 && !await page.locator('.qp-tile').first().evaluate(el => el === document.activeElement); i++) await page.keyboard.press('ArrowLeft');
+    assert.ok(await page.locator('.qp-tile').first().evaluate(el => el === document.activeElement));
   }
   assert.ok(await page.locator('.home-back').isVisible());
   assert.equal(await page.locator('.home-top').evaluate(el => getComputedStyle(el, '::before').content), 'none');

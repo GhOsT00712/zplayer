@@ -11,7 +11,7 @@ const at = (id: string, more: object = {}) => ({ song: song(id), shuffle: false,
 
 describe('up next', () => {
   /** What Spotify answers. */
-  let spotify: { source?: string; song: string; next: string; error?: unknown };
+  let spotify: { source?: string; song: string; next: string; error?: unknown; sourceSong?: string };
   let reads: number;
   let lookups: number;
   let name: (id: string) => Promise<PlaylistSummary | undefined>;
@@ -30,7 +30,7 @@ describe('up next', () => {
     name = async (id) => { lookups += 1; return { id, title: 'Release Radar', uri: `spotify:playlist:${id}` }; };
     upNext = createUpNext({
       reader: {
-        source: async () => { if (spotify.error) throw spotify.error; return spotify.source; },
+        source: async () => { if (spotify.error) throw spotify.error; return { uri: spotify.source, song: song(spotify.sourceSong ?? spotify.song) }; },
         queue: async () => { reads += 1; if (spotify.error) throw spotify.error; return { song: song(spotify.song), next: songs(spotify.next) }; },
       },
       engine: {
@@ -147,6 +147,63 @@ describe('up next', () => {
     expect(reads).toBe(1);
     await later(10_000);
     expect([reads, list(), upNext.getState().retryAfter]).toEqual([2, 'bcd', undefined]);
+  });
+
+  it('leaves a used-up allowance alone, and waits longer each time a limit gives no time', async () => {
+    spotify.error = { status: 429, reason: 'QUOTA_EXCEEDED', message: 'Quota exceeded' };
+    upNext.watch(at('a')); await later(14 * 60_000);
+    expect(reads).toBe(1);
+    await later(2 * 60_000);
+    expect(reads).toBe(2);
+    spotify.error = { status: 429, message: 'Too many requests' };
+    await later(15 * 60_000);
+    reads = 0;
+    await later(10 * 60_000);
+    expect(reads).toBeLessThan(6);
+  });
+
+  it('keeps saying it is resting when the song changes or now playing is reopened', async () => {
+    spotify.error = { status: 429, message: 'Slow down (retry after 600s)' };
+    upNext.watch(at('a')); await later(0);
+    await later(100_000);
+    upNext.watch(at('z'));
+    expect(upNext.getState()).toEqual({ status: 'failed', songs: [], retryAfter: 500 });
+    upNext.watch(undefined); upNext.watch(at('z'));
+    expect(upNext.getState()).toMatchObject({ status: 'failed', retryAfter: 500 });
+    expect(reads).toBe(1);
+  });
+
+  it('does not name a playlist that Spotify gives for another song', async () => {
+    spotify.sourceSong = 'z';
+    upNext.watch(at('a')); await later(0);
+    expect(upNext.getState()).toEqual({ status: 'loading', songs: [] });
+    spotify.sourceSong = undefined; spotify.source = 'spotify:album:x';
+    await later(1500);
+    expect([list(), upNext.getState().source]).toEqual(['bcd', undefined]);
+  });
+
+  it('reads again when now playing opens, for the same song from another playlist', async () => {
+    upNext.watch(at('a')); await later(0);
+    const other = '1234567890abcdefghijkl';
+    spotify = { source: `spotify:playlist:${other}`, song: 'a', next: 'xy' };
+    // iPhone: it was watching all along, for the lock screen card
+    upNext.reopen();
+    expect(upNext.getState().source).toBeUndefined();
+    await later(0);
+    expect([list(), upNext.getState().source?.id]).toEqual(['xy', other]);
+    // elsewhere watching stopped in between
+    upNext.watch(undefined);
+    spotify.error = { status: 500, message: 'down' };
+    upNext.watch(at('a'));
+    expect(upNext.getState().source).toBeUndefined();
+    await later(0);
+    expect(upNext.getState()).toEqual({ status: 'failed', songs: [] });
+  });
+
+  it('keeps the list when the playing song turns out to have another id', async () => {
+    upNext.watch(at('a')); await later(0);
+    upNext.watch({ ...at('a'), song: { ...song('a'), id: 'a2' } });
+    expect([list(), upNext.getState().status, upNext.getState().source?.id]).toEqual(['bcd', 'ready', RADAR]);
   });
 
   it('starts the same playlist or album at the pressed song', async () => {

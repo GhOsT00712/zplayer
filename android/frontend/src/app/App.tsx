@@ -93,7 +93,7 @@ export function App({ runtime }: { runtime: Runtime }) {
 
   const [nowOpen, setNowOpen] = useState(false);
   // the iPhone's lock screen card shows the next song, also while now playing is closed
-  const upNext = useUpNext(signedIn && (nowOpen || isIos));
+  const upNext = useUpNext(signedIn && (nowOpen || isIos), nowOpen);
   const [queueOpen, setQueueOpen] = useState(false);
   const [locked, setLocked] = useState(false);
   const [stack, setStack] = useState<StackEntry[]>(HOME);
@@ -317,7 +317,7 @@ export function App({ runtime }: { runtime: Runtime }) {
   </>;
 
   // the lock screen card on iPhone
-  const nextUp = upNext.songs[0];
+  const nextUp = song && upNext.songs[0];
   useEffect(() => {
     updateCard(nextUp, accents.find(([name]) => name === prefs.accent)?.[1] ?? accents[0][1]);
   }, [nextUp, song?.id, prefs.accent]);

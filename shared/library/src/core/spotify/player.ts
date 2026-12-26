@@ -1,6 +1,6 @@
 /** Spotify Connect over the Web API: devices, transfer, play, seek, shuffle, repeat, volume. */
 import type { Device, Song } from '../model';
-import type { PlayingReader } from '../playback/playingReader';
+import { agree, type PlayingReader } from '../playback/playingReader';
 import type { Transport } from '../transport';
 import { isSong, mapSong, type RawTrack } from './mappers';
 
@@ -97,8 +97,11 @@ export const setVolumeLevel = (t: Transport, percent: number, deviceId?: string 
  * way to see songs of a playlist Spotify won't list. Spotify gives about 20 at a time.
  */
 export async function fetchComingUp(reader: PlayingReader, contextUri: string): Promise<Song[] | undefined> {
-  if (await reader.source() !== contextUri) return undefined;
-  const { song, next } = await reader.queue();
+  const source = await reader.source();
+  if (source.uri !== contextUri) return undefined;
+  const queue = await reader.queue();
+  if (!agree(source, queue)) return undefined;
+  const { song, next } = queue;
   return song ? [song, ...next] : next;
 }
 

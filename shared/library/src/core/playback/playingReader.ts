@@ -6,8 +6,8 @@ import type { Transport } from '../transport';
 const NEXT = 20;
 
 export interface PlayingReader {
-  /** What the playing song comes from: the URI of a playlist, album or artist. */
-  source(): Promise<string | undefined>;
+  /** What the playing song comes from: the URI of a playlist, album or artist. The song tells which one it is about. */
+  source(): Promise<{ uri?: string; song?: Song }>;
   /** The playing song and the ones after it, once each and without the playing one. Spotify repeats short lists. */
   queue(): Promise<{ song?: Song; next: Song[] }>;
 }
@@ -21,8 +21,10 @@ function shared<T>(ask: () => Promise<T>): () => Promise<T> {
 /** Asks Spotify what plays and what is next, for up next and for playlists whose songs it won't list. */
 export function createPlayingReader(transport: Transport): PlayingReader {
   return {
-    source: shared(async () =>
-      (await transport.call<{ context?: { uri?: string } | null } | null>('/me/player'))?.context?.uri),
+    source: shared(async () => {
+      const now = await transport.call<{ context?: { uri?: string } | null; item?: RawTrack | null } | null>('/me/player');
+      return { uri: now?.context?.uri, song: isSong(now?.item) ? mapSong(now.item) : undefined };
+    }),
     queue: shared(async () => {
       const now = await transport.call<{ currently_playing?: RawTrack | null; queue?: (RawTrack | null)[] } | null>('/me/player/queue');
       const song = isSong(now?.currently_playing) ? mapSong(now.currently_playing) : undefined;
@@ -36,3 +38,7 @@ export function createPlayingReader(transport: Transport): PlayingReader {
 /** Spotify can give the same song under another id, for example per country. */
 export const sameSong = (a: Song, b: Song) =>
   a.id === b.id || (a.title === b.title && !!a.artists[0] && a.artists[0].name === b.artists[0]?.name);
+
+/** The two answers are about the same moment: one can lag behind the other just after a song starts. */
+export const agree = (source: { song?: Song }, queue: { song?: Song }) =>
+  source.song && queue.song ? sameSong(source.song, queue.song) : !source.song && !queue.song;

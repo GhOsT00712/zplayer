@@ -8,11 +8,11 @@ const names = (list?: { id: string }[]) => list?.map((s) => s.id).join('');
 
 function player(context: string | null, current: unknown, queue: unknown[]) {
   const calls: string[] = [];
-  const box = { fail: false };
+  const box = { fail: false, item: current };
   const transport = { call: async (path: string) => {
     calls.push(path);
     if (box.fail) throw { status: 500, message: 'down' };
-    return path === '/me/player' ? (context === null ? undefined : { context: { uri: context } }) : { currently_playing: current, queue };
+    return path === '/me/player' ? (context === null ? undefined : { context: { uri: context }, item: box.item }) : { currently_playing: current, queue };
   } } as unknown as Transport;
   return { reader: createPlayingReader(transport), calls, box };
 }
@@ -29,6 +29,12 @@ describe('the songs of a playlist Spotify will not list, seen while it plays', (
       expect(await fetchComingUp(reader, RADAR)).toBeUndefined();
       expect(calls).toEqual(['/me/player']);
     }
+  });
+
+  it('gives nothing while Spotify names the playlist of one song and the queue of another', async () => {
+    const { reader, box } = player(RADAR, raw('a'), [raw('b')]);
+    box.item = raw('z');
+    expect(await fetchComingUp(reader, RADAR)).toBeUndefined();
   });
 
   it('grows as the playlist plays on', () => {

@@ -18,7 +18,7 @@ use tokio::sync::oneshot;
 use url::Url;
 use zplayer_spotify_auth::scopes::{scope_string, ANDROID_EXTRA};
 use zplayer_spotify_auth::{
-    new_pkce_parameters, pkce_challenge, Auth, Credential, CredentialStore, Failure,
+    new_pkce_parameters, pkce_challenge, Approval, Auth, Credential, CredentialStore, Failure,
 };
 
 pub const REDIRECT: &str = "io.zplayer.android://callback";
@@ -156,15 +156,18 @@ pub async fn auth_login(
     app: State<'_, Android>,
     client_id: String,
 ) -> Result<(), Failure> {
-    let _attempt = app.auth.try_login_guard("A sign-in attempt is already open.")?;
+    app.auth.sign_in("A sign-in attempt is already open.", approve(&handle, &app, client_id)).await
+}
+
+async fn approve(handle: &AppHandle, app: &Android, client_id: String) -> Result<Approval, Failure> {
     let client_id = client_id.trim().to_owned();
     if client_id.len() != 32 || !client_id.bytes().all(|byte| byte.is_ascii_hexdigit()) {
         return Err(Failure::local("Enter the 32-character Client ID from your Spotify app."));
     }
 
     let (verifier, state) = new_pkce_parameters();
-    let code = authorize(&handle, &app, &client_id, state, &pkce_challenge(&verifier), &scope_string(ANDROID_EXTRA)).await?;
-    app.auth.complete_login(client_id, &code, REDIRECT, &verifier).await
+    let code = authorize(handle, app, &client_id, state, &pkce_challenge(&verifier), &scope_string(ANDROID_EXTRA)).await?;
+    Ok(Approval { client_id, code, redirect_uri: REDIRECT.to_owned(), verifier })
 }
 
 async fn authorize(handle: &AppHandle, app: &Android, client_id: &str, state: String, challenge: &str, scopes: &str) -> Result<String, Failure> {
@@ -206,16 +209,17 @@ pub async fn connect_tv(handle: AppHandle, app: State<'_, Android>) -> Result<()
     return Err(Failure::local("Use ZPLAYER on Android."));
     #[cfg(target_os = "android")]
     {
-        let _guard = app.auth.try_login_guard("Finish the open sign-in first.")?;
-        let client = app.auth.client_id().await?.ok_or_else(|| Failure::local("Sign in first."))?;
-        let plugin = handle.state::<Pairing>();
-        let scan: Value = plugin.0.run_mobile_plugin_async("scan", serde_json::json!({})).await
-            .map_err(|e| Failure::local(e.to_string()))?;
-        let challenge = scan["challenge"].as_str().ok_or_else(|| Failure::local("Invalid code."))?;
-        let (_, state) = new_pkce_parameters();
-        let code = authorize(&handle, &app, &client, state, challenge, &scope_string(&[])).await?;
-        plugin.0.run_mobile_plugin_async("sendCode", serde_json::json!({"client":client,"code":code})).await
-            .map_err(|e| Failure::local(e.to_string()))
+        app.auth.attempt("Finish the open sign-in first.", async {
+            let client = app.auth.client_id().await?.ok_or_else(|| Failure::local("Sign in first."))?;
+            let plugin = handle.state::<Pairing>();
+            let scan: Value = plugin.0.run_mobile_plugin_async("scan", serde_json::json!({})).await
+                .map_err(|e| Failure::local(e.to_string()))?;
+            let challenge = scan["challenge"].as_str().ok_or_else(|| Failure::local("Invalid code."))?;
+            let (_, state) = new_pkce_parameters();
+            let code = authorize(&handle, &app, &client, state, challenge, &scope_string(&[])).await?;
+            plugin.0.run_mobile_plugin_async("sendCode", serde_json::json!({"client":client,"code":code})).await
+                .map_err(|e| Failure::local(e.to_string()))
+        }).await
     }
 }
 
@@ -230,7 +234,6 @@ pub fn open_spotify_dashboard(handle: AppHandle) -> Result<(), Failure> {
 
 #[tauri::command]
 pub async fn auth_logout(app: State<'_, Android>) -> Result<(), Failure> {
-    let _attempt = app.auth.try_login_guard("Finish the open sign-in first.")?;
     app.auth.logout().await
 }
 

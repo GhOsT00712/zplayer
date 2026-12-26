@@ -2,7 +2,7 @@ use serde_json::{json, Value};
 use std::sync::Arc;
 use tauri::{plugin::PluginHandle, Manager, State, Wry};
 use zplayer_spotify_auth::{
-    new_pkce_parameters, pkce_challenge, Auth, Credential, CredentialStore, Failure,
+    new_pkce_parameters, pkce_challenge, Approval, Auth, Credential, CredentialStore, Failure,
 };
 
 struct Native(PluginHandle<Wry>);
@@ -52,12 +52,15 @@ async fn auth_login(
     handle: tauri::AppHandle,
     client_id: String,
 ) -> Result<(), Failure> {
+    app.auth.sign_in("A code is already on screen.", approve(&app, handle, client_id)).await
+}
+
+async fn approve(app: &Tv, handle: tauri::AppHandle, client_id: String) -> Result<Approval, Failure> {
     use tauri::Emitter;
-    let _guard = app.auth.try_login_guard("A code is already on screen.")?;
     if client_id == "browser" {
         let (tx, rx) = tokio::sync::oneshot::channel();
         *app.cancel.lock().unwrap() = Some(tx);
-        let result = browser::login(&app.auth, handle, rx).await;
+        let result = browser::login(handle, rx).await;
         app.cancel.lock().unwrap().take();
         return result;
     }
@@ -86,14 +89,12 @@ async fn auth_login(
     let client = result["client"]
         .as_str()
         .ok_or_else(|| Failure::local("Missing client."))?;
-    app.auth
-        .complete_login(
-            client.to_owned(),
-            code,
-            "io.zplayer.android://callback",
-            &verifier,
-        )
-        .await
+    Ok(Approval {
+        client_id: client.to_owned(),
+        code: code.to_owned(),
+        redirect_uri: "io.zplayer.android://callback".to_owned(),
+        verifier,
+    })
 }
 
 #[tauri::command]

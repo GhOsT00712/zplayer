@@ -12,5 +12,5 @@ pub mod store;
 
 pub use failure::Failure;
 pub use pkce::{new_pkce_parameters, pkce_challenge, select_refresh_token};
-pub use session::{Auth, TOKEN_ENDPOINT};
+pub use session::{Approval, Auth, TOKEN_ENDPOINT};
 pub use store::{Credential, CredentialStore};

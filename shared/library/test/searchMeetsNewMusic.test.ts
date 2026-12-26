@@ -51,14 +51,14 @@ describe('search and artist lists', () => {
     let go!: () => void;
     const held = new Promise<void>((resolve) => { go = resolve; });
     after = () => held;
-    const found = library.search('bob').artists();
+    const found = library.search('bob');
     const releases = library.artistReleases('ar-Bob');
     const songs = library.playlistSongs('found');
     await settle();
     await connectAgain(auth, library); // must not wait for a list on screen
     after = () => {};
     go();
-    expect((await found).items.map((artist) => artist.id)).toEqual(['ar-Bob']);
+    expect((await found).artists.map((artist) => artist.id)).toEqual(['ar-Bob']);
     expect((await releases).items.map((album) => album.id)).toEqual(['r1']);
     expect((await songs).items.map((s) => s.id)).toEqual(['hit']);
     await library.sync();
@@ -71,7 +71,7 @@ describe('search and artist lists', () => {
     auth.signIn = () => new Promise<void>((resolve) => { finish = resolve; });
     const connecting = connectAgain(auth, library);
     await settle();
-    expect((await library.search('bob').artists()).items).toHaveLength(1);
+    expect((await library.search('bob')).artists).toHaveLength(1);
     expect((await library.artistReleases('ar-Bob')).items).toHaveLength(1);
     finish();
     await connecting;
@@ -89,7 +89,7 @@ describe('search and artist lists', () => {
   });
 
   it.each([
-    ['search', '/search', () => library.search('bob').artists()],
+    ['search', '/search', async () => ({ items: (await library.search('bob')).artists })],
     ['an artist page', '/artists/', () => library.artistReleases('ar-Bob')],
   ] as const)('%s waits out a short rate limit, and reports a long one or a used-up quota at once', async (_, path, read) => {
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
@@ -116,8 +116,8 @@ describe('search and artist lists', () => {
     const today = new Date().toISOString().slice(0, 10);
     a.releases.set('ar-Ann', [{ id: 'al-new', name: 'New One', date: today }]);
     a.albums.set('al-new', [song('n1', 'New One', ['Ann']), song('n2', 'New One', ['Ann'], 2)]);
-    await library.refreshNewMusic({ canReadTop: false, sleep: async () => {} });
-    const [release] = (await library.newMusic()).releases;
+    await library.refreshNewMusic({ canReadTop: false, genres: [], sleep: async () => {} });
+    const [release] = (await library.newMusic()).albums;
     const { album } = await library.album(release!.album.id);
     expect(album.artists).toEqual([{ id: 'ar-Ann', name: 'Ann' }]);
     expect((await library.artistReleases(album.artists[0]!.id)).items.map((r) => r.id)).toEqual(['al-new']);

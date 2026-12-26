@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 import type { AlbumSummary, Song } from '@zplayer/library';
 import { useLiked, type InfiniteList, type Value } from '@zplayer/library/react';
-import { DataView, List, LoadingRow, NothingYet, Row, formatTime, type DataState } from '@zplayer/theme';
+import { DataView, List, LoadingRow, Row, formatTime, type DataState } from '@zplayer/theme';
 import type { PlaybackEngine } from '@zplayer/library';
 import type { usePrefs } from '../usePrefs';
 import { albumMeta, artOf, artistNames, statusOf, waitOf } from '../format';
@@ -19,6 +19,8 @@ export interface Ctx {
   onEdge?: (delta: 1 | -1) => void;
   /** The top menu lists every music pivot, history included, so the music pages don't repeat them. */
   menuHasPivots?: boolean;
+  /** Links can be pasted here (not on a TV). */
+  pasteLinks?: boolean;
   /** False while another layer (now playing) covers the page. */
   inputEnabled: boolean;
   action: Action;
@@ -49,12 +51,11 @@ export function Infinite<T>({ list, empty, label, children }: {
   children: (items: T[]) => ReactNode;
 }) {
   const state = stateOf(list);
-  if (state === 'loading' && list.paused) return <NothingYet onMore={list.retry} />;
   // no rows yet: the marker sits above the skeleton, so pages with nothing to show are passed while this is on screen
   return <>{state === 'loading' && <div ref={list.sentinelRef} />}<DataView state={state} empty={empty} retryAfter={waitOf(list.error)} onRetry={list.retry}>
     <List label={label}>
       {children(list.items)}
-      {list.error || list.paused ? <LoadingRow failed={!!list.error} paused={list.paused} onRetry={list.retry} sentinelRef={list.sentinelRef} />
+      {list.error ? <LoadingRow failed onRetry={list.retry} sentinelRef={list.sentinelRef} />
         : !list.done && <LoadingRow sentinelRef={list.sentinelRef} />}
     </List>
   </DataView></>;

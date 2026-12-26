@@ -4,9 +4,11 @@ import { createAccountGuard } from '../sync/accountGuard';
 import { refreshNewMusic, type NewMusicOptions } from '../sync/refreshNewMusic';
 import { loadNewMusic } from '../store/newMusic';
 import { newMusicView } from './newMusic';
-import { createSearch } from './search';
 import { fetchArtistReleases, fetchSongArtist } from '../spotify/artists';
+import { addPlaylist, refreshSpotifyPlaylists, removePlaylist, spotifyPlaylists } from './spotifyPlaylists';
+import { checkVersion, forgetSongs, keepSongs, keptSongs } from './playlistSongs';
 import { fetchPlaylistSongs } from '../spotify/playlists';
+import { searchAll } from '../spotify/search';
 import { likedIds } from '../store/songs';
 import { allPlaylists } from '../store/playlists';
 import { openLibraryDb } from '../store/db';
@@ -28,6 +30,8 @@ export async function createLibrary({ transport, db }: LibraryOptions) {
   const changed = () => listeners.forEach((listener) => listener());
   /** One merge at a time: two at once would both add the same plays. */
   let merging: Promise<void> | null = null;
+  /** Playlists the last merge saw in the recent plays. */
+  let playedFrom: string[] = [];
   /** Its own listeners: a new-music check must not make the song lists reload. */
   const newMusicListeners = new Set<() => void>();
   const newMusicChanged = () => newMusicListeners.forEach((listener) => listener());
@@ -54,6 +58,24 @@ export async function createLibrary({ transport, db }: LibraryOptions) {
     artists: (offset?: number) => artistsPage(database, offset),
     /** Playlists whose songs Spotify lets us read (yours and collaborative). Ones you only saved are left out. */
     playlists: async () => (await allPlaylists(database)).filter((playlist) => playlist.readable),
+    /** Playlists Spotify makes, from what was saved. No requests. */
+    spotifyPlaylists: () => spotifyPlaylists(database),
+    async addSpotifyPlaylist(link: string) {
+      await guard.action(transport, (mine) => addPlaylist(database, mine, link));
+      changed();
+    },
+    async removeSpotifyPlaylist(id: string) {
+      await guard.action(transport, async () => { await removePlaylist(database, id); await forgetSongs(database, id); });
+      changed();
+    },
+    /** Picks up the ones the user played, seen by mergeRecentPlays. Never rejects. */
+    refreshSpotifyPlaylists: () => guard.job(transport, (mine) => refreshSpotifyPlaylists(database, mine, playedFrom))
+      .then((saved) => { if (saved) changed(); }, () => {}),
+    /** Songs remembered of a playlist Spotify won't list. No requests. */
+    keptSongs: (id: string) => keptSongs(database, id),
+    /** The playlist's version now. Forgets the songs remembered of an older one. */
+    checkPlaylistVersion: (id: string) => guard.job(transport, (mine) => checkVersion(database, mine, id)),
+    keepSongs: (id: string, version: string, songs: Song[]) => guard.job(transport, () => keepSongs(database, id, version, songs)),
     likedIds: () => likedIds(database),
     album: (id: string) => albumPage(database, transport, id),
     /** Your songs by one artist; undefined when you have none. */
@@ -65,8 +87,8 @@ export async function createLibrary({ transport, db }: LibraryOptions) {
       const page = await fetchPlaylistSongs(transport, id, offset);
       return { items: page.items.map((entry) => entry.song), next: page.next };
     },
-    /** Songs, albums, playlists and artists on Spotify. Nothing it finds is added to the library. */
-    search: (query: string) => createSearch(transport, query),
+    /** The best 10 songs, albums, playlists and artists on Spotify. Nothing it finds is added to the library. */
+    search: (query: string) => searchAll(transport, query),
     async like(song: Song) {
       await guard.action(transport, (mine) => like(database, mine, song));
       changed();
@@ -81,13 +103,13 @@ export async function createLibrary({ transport, db }: LibraryOptions) {
     },
     mergeRecentPlays: () => guard.job(transport, (mine) => {
       merging ??= mergeRecentPlays(database, mine)
-        .then((added) => { if (added) changed(); })
+        .then(({ added, playlists }) => { playedFrom = playlists; if (added) changed(); })
         .finally(() => { merging = null; });
       return merging;
     }),
-    /** Recent releases by the user's artists, from what the last check saved. No requests. */
+    /** What came out last week by the user's artists and in their genres, from what the last check saved. No requests. */
     newMusic: async () => newMusicView(await loadNewMusic(database), Date.now()),
-    /** Checks artists that are due (once a day), one run after another. Never rejects. */
+    /** Looks for what is due (once a day), one run after another. Never rejects. */
     refreshNewMusic(options: NewMusicOptions) {
       checking = checking.then(() => guard.job(transport, (mine) => refreshNewMusic({
         ...options, transport: mine, db: database, onChange: newMusicChanged,

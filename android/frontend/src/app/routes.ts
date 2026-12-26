@@ -8,6 +8,7 @@ export type RouteName =
   | { kind: 'music'; pivot?: number }
   | { kind: 'search' }
   | { kind: 'new-music' }
+  | { kind: 'spotify' }
   | { kind: 'devices' }
   | { kind: 'settings' }
   | { kind: 'diagnostics' }

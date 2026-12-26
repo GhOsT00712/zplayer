@@ -24,8 +24,7 @@ async function openSearch(browser, url) {
   return {
     page,
     type: async text => { await page.locator(shown('.search-box input')).fill(text); await page.waitForTimeout(650); },
-    pivot: async name => { await page.locator(shown('.pivot-header')).filter({ hasText: name }).click(); await page.waitForTimeout(150); },
-    titles: () => page.locator(shown('.row-title')).allTextContents(),
+    titles: name => page.locator(shown(`[aria-label="${name}"] .row-title`)).allTextContents(),
     searches: () => page.evaluate(() => window.asked.filter(path => path.startsWith('/search')).map(path => {
       const query = new URL(path, location.href).searchParams;
       return [query.get('type'), query.get('offset'), query.get('q')].join(' ');
@@ -34,11 +33,11 @@ async function openSearch(browser, url) {
 }
 const ALL = 'track,album,playlist,artist 0 ';
 
-/** One request per query, whatever is looked at; one retry for everything; a late answer never shows. */
+/** One request per query, also for "see more"; a retry is one request; a late answer never shows. */
 export async function testSearchRequests(browser, url) {
-  const { page, type, pivot, titles, searches } = await openSearch(browser, url);
+  const { page, type, titles, searches } = await openSearch(browser, url);
   await type('li');
-  for (const name of ['albums', 'playlists', 'artists', 'songs']) await pivot(name);
+  for (const more of await page.locator(shown('.section-more')).all()) await more.click();
   assert.deepEqual(await searches(), [ALL + 'li']);
 
   await page.evaluate(() => { window.asked.length = 0; window.answer = path => path.startsWith('/search') ? { status: 500, message: 'down' } : undefined; });
@@ -47,55 +46,27 @@ export async function testSearchRequests(browser, url) {
   await page.evaluate(() => { window.answer = undefined; });
   await page.locator(shown('.state-msg button')).click();
   await page.waitForSelector(shown('.row'));
-  await pivot('artists');
-  assert.deepEqual(await titles(), ['Amber Coast']);
-  assert.deepEqual(await searches(), [ALL + 'coast', ALL + 'coast'], 'one retry is one request, for all four pivots');
+  assert.deepEqual(await titles('artists'), ['Amber Coast']);
+  assert.deepEqual(await searches(), [ALL + 'coast', ALL + 'coast'], 'one retry is one request');
 
   // the answer to "li" comes after the one to "fri"
   await page.evaluate(() => { window.answer = path => path.endsWith('q=li') ? new Promise(done => { window.late = done; }) : undefined; });
-  await pivot('playlists');
   await type('li');
   await type('fri');
-  assert.deepEqual(await titles(), ['friday finds']);
+  assert.deepEqual(await titles('playlists'), ['friday finds']);
   await page.evaluate(() => window.late());
   await page.waitForTimeout(200);
-  assert.deepEqual(await titles(), ['friday finds']);
-  await page.close();
-}
-
-/** Pages of nothing but nulls: read only for the pivot on screen, a few at a time, and never taken for the end. */
-export async function testBlankPages(browser, url) {
-  const { page, type, pivot, titles, searches } = await openSearch(browser, url);
-  await page.evaluate(() => {
-    const blank = { items: Array(10).fill(null), next: 'more' };
-    window.answer = path => {
-      const query = new URL(path, location.href).searchParams;
-      if (!path.startsWith('/search') || !query.get('type').includes('playlist')) return;
-      if (query.get('offset') === '80') return { playlists: { items: [{ id: 'p', name: 'far away' }], next: null } };
-      return { tracks: { items: [], next: null }, albums: { items: [], next: null }, artists: { items: [], next: null }, playlists: blank };
-    };
-  });
-  await type('aaa');
-  await type('bbb');
-  await page.waitForTimeout(300);
-  assert.deepEqual(await searches(), [ALL + 'aaa', ALL + 'bbb'], 'a pivot nobody looks at reads no further');
-  await pivot('playlists');
-  await page.waitForSelector(shown('.state-title:has-text("nothing found yet")'));
-  assert.deepEqual((await searches()).slice(2), [10, 20, 30, 40].map(offset => `playlist ${offset} bbb`));
-  await page.locator(shown('.state-msg button')).focus();
-  await page.keyboard.press('Enter');
-  await page.waitForSelector(shown('.row:has-text("far away")') + ':focus');
-  assert.deepEqual(await titles(), ['far away']);
+  assert.deepEqual(await titles('playlists'), ['friday finds']);
+  assert.deepEqual(await titles('songs'), []);
   await page.close();
 }
 
 /** Retrying with the remote stays where it was, instead of jumping to the top of the page. */
 export async function testRetryFocus(browser, url) {
-  const { page, type, pivot } = await openSearch(browser, url);
+  const { page, type } = await openSearch(browser, url);
   await type('coast');
-  await pivot('artists');
   await page.evaluate(() => { window.answer = path => path.startsWith('/artists/') ? { status: 500, message: 'down' } : undefined; });
-  await page.locator(shown('.row:has-text("Amber Coast")')).click();
+  await page.locator(shown('[aria-label="artists"] .row')).click();
   const retry = page.locator(shown('.state-msg button'));
   await retry.focus();
   // still failing: focus comes back to retry
@@ -114,13 +85,19 @@ export async function testRetryFocus(browser, url) {
   await page.keyboard.press('Escape');
   await page.waitForTimeout(400);
   if (!await page.locator(shown('.search-box')).count()) await page.keyboard.press('Escape');
-  await page.evaluate(() => { window.answer = path => path.includes('offset=10') ? { status: 500, message: 'down' } : undefined; });
-  await type('li');
-  await pivot('songs');
-  await page.locator(shown('.pivot-pane')).evaluate(el => { el.scrollTop = el.scrollHeight; });
+  await page.evaluate(() => {
+    const song = i => ({ item: { id: 's' + i, name: 'song ' + i, type: 'track', duration_ms: 1000, artists: [], album: { id: 'a', name: 'a' } } });
+    const songs = from => Array.from({ length: 10 }, (_, i) => song(from + i));
+    window.answer = path => !path.startsWith('/playlists/') ? undefined
+      : path.includes('offset=0') ? { items: songs(0), next: 'more' } : window.fixed ? { items: songs(10), next: null } : { status: 500, message: 'down' };
+  });
+  await type('fri');
+  await page.locator(shown('[aria-label="playlists"] .row')).click();
+  await page.waitForSelector(shown('li:nth-child(10) > .row'));
+  await page.locator(shown('.page-scroll')).evaluate(el => { el.scrollTop = el.scrollHeight; });
   const more = page.locator(shown('.loading-row button'));
   await more.focus();
-  await page.evaluate(() => { window.answer = undefined; });
+  await page.evaluate(() => { window.fixed = true; });
   await page.keyboard.press('Enter');
   await page.waitForSelector(shown('li:nth-child(10) > .row') + ':focus');
   await page.waitForSelector(shown('li:nth-child(11) > .row'));
@@ -129,15 +106,14 @@ export async function testRetryFocus(browser, url) {
 
 /** An artist with singles but no albums, below many of your songs: the remote can walk down to the singles. */
 export async function testSinglesOnly(browser, url) {
-  const { page, type, pivot } = await openSearch(browser, url);
+  const { page, type } = await openSearch(browser, url);
   await page.evaluate(() => {
     const single = i => ({ id: 's' + i, name: 'only single ' + i, album_type: 'single', release_date: '2024', images: [], artists: [] });
     window.answer = path => !path.startsWith('/artists/') ? undefined
       : { items: path.includes('include_groups=single') ? [1, 2, 3].map(single) : [], next: null };
   });
   await type('coast');
-  await pivot('artists');
-  await page.locator(shown('.row:has-text("Amber Coast")')).click();
+  await page.locator(shown('[aria-label="artists"] .row')).click();
   await page.waitForSelector('.page-actions button:focus');
   await page.locator(shown('.page-body .row')).nth(10).waitFor(); // your songs come first
   const focused = () => page.evaluate(() => document.activeElement.querySelector('.row-title')?.textContent);

@@ -50,6 +50,7 @@ export interface AlbumSummary {
   /** As precise as Spotify knows it: YYYY, YYYY-MM or YYYY-MM-DD. */
   releaseDate?: string;
   releasePrecision?: 'year' | 'month' | 'day';
+  trackCount?: number;
 }
 
 export interface Artist {
@@ -86,21 +87,44 @@ export interface HistoryEntry {
   song: Song;
 }
 
-/** A recent release by one of the user's artists. */
+/** What came out last week, by one of the user's artists or in one of their genres. */
 export interface NewRelease {
   album: AlbumSummary;
-  /** The day it counts from, YYYY-MM-DD. */
+  /** The day it came out, YYYY-MM-DD. */
   day: string;
-  /** Which of the user's artists it was found under. */
+  /** Which artist it was found under. */
   artistId: string;
+  /** A single: shown as a song, which plays. Anything longer is an album, which opens. */
+  song: boolean;
 }
 
 /**
- * checking: nothing to show yet. ready: checked (the list may be empty). no-artists: the library is
+ * checking: nothing to show yet. ready: checked (the lists may be empty). no-artists: the library is
  * empty. limited: Spotify asked us to wait. failed: Spotify couldn't be reached.
  */
 export type NewMusicStatus = 'checking' | 'ready' | 'no-artists' | 'limited' | 'failed';
-export interface NewMusic { status: NewMusicStatus; releases: NewRelease[] }
+export interface NewMusic {
+  status: NewMusicStatus;
+  songs: NewRelease[];
+  albums: NewRelease[];
+  /** The user's genres, best first. Empty until they are known. */
+  genres: string[];
+}
+
+/** Playlists Spotify makes. Apps may show and play them, but not list their songs. */
+export interface SpotifyPlaylists {
+  /** The user's row: found in their recent plays, or added by link. */
+  saved: PlaylistSummary[];
+  /** Spotify's own new-release playlists, the same for everyone. */
+  fresh: PlaylistSummary[];
+}
+
+export interface SearchResults {
+  songs: Song[];
+  albums: AlbumSummary[];
+  playlists: PlaylistSummary[];
+  artists: ArtistSummary[];
+}
 
 export interface Device {
   id: string | null;

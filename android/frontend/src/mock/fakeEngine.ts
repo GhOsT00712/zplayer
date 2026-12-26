@@ -5,6 +5,7 @@ export class FakeEngine implements PlaybackEngine {
   readonly capabilities = { volume: false, devices: true, queue: true };
   private queue: Song[] = [];
   private index = 0;
+  private context?: string;
   private playing = false;
   private shuffle = false;
   private repeat: RepeatMode = 'off';
@@ -19,6 +20,9 @@ export class FakeEngine implements PlaybackEngine {
 
   readonly subscribe = (listener: () => void) => { this.listeners.add(listener); return () => void this.listeners.delete(listener); };
   private emit() { this.cached = undefined; this.listeners.forEach(listener => listener()); }
+
+  /** For the fake Spotify's player endpoints. */
+  get from() { return { context: this.context, songs: this.queue.slice(this.index) }; }
 
   get upcoming() { return this.queue.slice(this.index + 1, this.index + 21); }
 
@@ -52,12 +56,16 @@ export class FakeEngine implements PlaybackEngine {
 
   async playSongs(uris: string[], index: number) {
     const songs = uris.map(uri => this.lookup.song(uri)).filter((song): song is Song => !!song);
-    if (songs.length) this.begin(songs, Math.min(index, songs.length - 1));
+    if (!songs.length) return;
+    this.context = undefined;
+    this.begin(songs, Math.min(index, songs.length - 1));
   }
   async playContext(contextUri: string, offsetUri?: string) {
     const songs = this.lookup.context(contextUri);
     const index = offsetUri ? Math.max(0, songs.findIndex(song => song.uri === offsetUri)) : 0;
-    if (songs.length) this.begin(songs, index);
+    if (!songs.length) return;
+    this.context = contextUri;
+    this.begin(songs, index);
   }
   async playUpcoming(offset: number) { this.index += 1 + offset; this.begin(this.queue, Math.min(this.index, this.queue.length - 1)); }
   async toggle() {

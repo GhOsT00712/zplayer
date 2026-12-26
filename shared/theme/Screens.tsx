@@ -1,6 +1,7 @@
-import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { BackButton } from './Controls';
 import { BackIcon, SearchIcon } from './Icons';
+import { List } from './Lists';
 import './screens.css';
 
 const stagger = (index: number) => ({ '--i': Math.min(index, 12) }) as CSSProperties;
@@ -155,6 +156,27 @@ export function Section({ title, children }: { title: string; children: ReactNod
   </section>;
 }
 
+/** A section with the first few of a list; "see more" shows the rest in place. */
+export function MoreSection<T>({ title, items, first = 5, rows }: {
+  title: string; items: T[]; first?: number; rows: (items: T[]) => ReactNode;
+}) {
+  const [open, setOpen] = useState(false);
+  const root = useRef<HTMLDivElement>(null);
+  const toggled = useRef(false);
+  // The rows push the button away, so keys and the remote go on from the first new row.
+  useLayoutEffect(() => {
+    if (!toggled.current) return;
+    const target = open ? root.current?.querySelectorAll<HTMLElement>('.row')[first] : root.current?.querySelector<HTMLElement>('.section-more');
+    target?.focus({ preventScroll: true });
+    target?.scrollIntoView({ block: 'nearest' });
+  }, [open, first]);
+  return <div ref={root}><Section title={title}>
+    <List label={title}>{rows(open ? items : items.slice(0, first))}</List>
+    {items.length > first && <button type="button" className="text-link section-more" aria-expanded={open} aria-label={`see ${open ? 'less' : 'more'} ${title}`}
+      onClick={() => { toggled.current = true; setOpen(!open); }}>see {open ? 'less' : 'more'}</button>}
+  </Section></div>;
+}
+
 /* ---------- data states ---------- */
 
 export type DataState = 'normal' | 'loading' | 'empty' | 'error' | 'rate-limited';
@@ -220,13 +242,30 @@ export function DataView({ state, empty, variant = 'rows', retryAfter = 30, onRe
   }
 }
 
-/** A list that has read several pages with nothing to show, while Spotify has more. */
-export function NothingYet({ onMore }: { onMore: () => void }) {
-  return <div className="state-msg">
-    <p className="state-title">nothing found yet</p>
-    <p className="state-body">Spotify has more results, but the first ones had nothing to show.</p>
-    <button type="button" className="text-link" onClick={onMore}>keep looking</button>
-  </div>;
+/* ---------- link box ---------- */
+
+/** A box for one link. `onAdd` rejects with a message to show. */
+export function LinkBox({ label, placeholder, onAdd }: { label: string; placeholder: string; onAdd: (link: string) => Promise<void> }) {
+  const [link, setLink] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [problem, setProblem] = useState('');
+  const add = async () => {
+    setBusy(true);
+    setProblem('');
+    try {
+      await onAdd(link);
+      setLink('');
+    } catch (error) {
+      setProblem((error as { message?: string } | undefined)?.message ?? "couldn't add this");
+    }
+    setBusy(false);
+  };
+  return <form className="link-box" data-no-swipe onSubmit={event => { event.preventDefault(); if (link.trim() && !busy) void add(); }}>
+    <div className="search-box"><input type="text" inputMode="url" value={link} placeholder={placeholder} aria-label={label} spellCheck={false} autoComplete="off"
+      autoCapitalize="off" onChange={event => { setLink(event.target.value); setProblem(''); }} />
+      <button type="submit" className="text-link" disabled={busy || !link.trim()}>{busy ? 'adding…' : 'add'}</button></div>
+    <p role="alert">{problem}</p>
+  </form>;
 }
 
 /* ---------- search box ---------- */

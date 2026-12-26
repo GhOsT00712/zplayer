@@ -10,6 +10,7 @@ import { useLibraryContext, type AuthPort } from './LibraryProvider';
 export async function syncAndCheck(library: Library, auth: AuthPort, signal?: AbortSignal): Promise<void> {
   await library.sync();
   await library.mergeRecentPlays();
+  void library.refreshSpotifyPlaylists();
   // It does nothing until artists are due.
   void auth.scopes().catch(() => []).then((scopes: string[]) =>
     library.refreshNewMusic({ canReadTop: scopes.includes(TOP_SCOPE), signal }));

@@ -6,8 +6,6 @@ export interface InfiniteList<T> {
   items: T[];
   loading: boolean;
   done: boolean;
-  /** Several pages in a row had nothing to show. `retry` looks further. */
-  paused: boolean;
   error?: unknown;
   /**
    * Put this ref on an element after the last row, or on the page while there are no rows yet; the next page
@@ -16,7 +14,7 @@ export interface InfiniteList<T> {
   sentinelRef: (node: Element | null) => void;
   /** Re-read from the start, keeping the rows already shown. */
   refresh: () => void;
-  /** Try the failed page again, or look further when paused. */
+  /** Try the failed page again. */
   retry: () => void;
 }
 
@@ -29,13 +27,12 @@ export function useInfiniteList<T>(
   deps: readonly unknown[],
   reloadOn?: (listener: () => void) => () => void,
   enabled = true,
-  pauseAfter?: number,
 ): InfiniteList<T> {
   const [pager, setPager] = useState(() => createPager<T>(load));
 
   useEffect(() => {
     // each pager keeps the load it was made with: one left over from an older query must not ask for the new one
-    const next = createPager<T>(load, { pauseAfter });
+    const next = createPager<T>(load);
     setPager(next);
     if (enabled) void next.reset();
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -73,8 +70,8 @@ export function useInfiniteList<T>(
   // An observer only reports changes, so a sentinel that is still on screen after a page arrived
   // (a short list on a tall screen) needs a fresh observer to ask for the next page.
   useEffect(() => {
-    if (!state.loading && !state.done && !state.error && !state.paused) attach();
-  }, [state.items.length, state.loading, state.done, state.error, state.paused, attach]);
+    if (!state.loading && !state.done && !state.error) attach();
+  }, [state.items.length, state.loading, state.done, state.error, attach]);
 
   useEffect(() => () => observer.current?.disconnect(), []);
 
@@ -82,7 +79,6 @@ export function useInfiniteList<T>(
     items: state.items,
     loading: state.loading,
     done: state.done,
-    paused: state.paused,
     error: state.error,
     sentinelRef,
     refresh: () => void pager.refresh(),

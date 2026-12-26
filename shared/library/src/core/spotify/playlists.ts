@@ -1,6 +1,6 @@
-import type { Failure, Page, Playlist, Song } from '../model';
+import type { Failure, Page, Playlist, PlaylistSummary, Song } from '../model';
 import type { Transport } from '../transport';
-import { isSong, mapPlaylist, mapSong, nextOffset, type RawPage, type RawPlaylist, type RawTrack } from './mappers';
+import { isSong, mapPlaylist, mapPlaylistSummary, mapSong, nextOffset, type RawPage, type RawPlaylist, type RawTrack } from './mappers';
 
 export const PLAYLIST_PAGE = 50;
 
@@ -24,6 +24,9 @@ export function playlistRefused(error: unknown, playlist: object = {}): boolean 
   const status = (error as Partial<Failure> | undefined)?.status;
   return status === 403 || status === 404;
 }
+
+export const fetchPlaylist = async (transport: Transport, id: string): Promise<PlaylistSummary> =>
+  mapPlaylistSummary(await transport.call<RawPlaylist>(`/playlists/${encodeURIComponent(id)}`));
 
 /** Songs of one playlist. Spotify refuses its own editorial playlists and any it does not let you see. */
 export async function fetchPlaylistSongs(transport: Transport, id: string, offset = 0): Promise<Page<PlaylistSong>> {

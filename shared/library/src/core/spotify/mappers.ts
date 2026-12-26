@@ -11,6 +11,7 @@ export interface RawAlbum {
   album_type?: AlbumSummary['kind'];
   release_date?: string;
   release_date_precision?: AlbumSummary['releasePrecision'];
+  total_tracks?: number;
 }
 export interface RawTrack {
   id?: string | null;
@@ -81,6 +82,7 @@ export function mapAlbumSummary(raw: RawAlbum & { id: string }): AlbumSummary {
     kind: raw.album_type,
     releaseDate: dated ? raw.release_date : undefined,
     releasePrecision: dated ? raw.release_date_precision : undefined,
+    trackCount: raw.total_tracks,
   };
 }
 

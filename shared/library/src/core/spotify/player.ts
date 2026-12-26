@@ -90,3 +90,21 @@ export const setRepeatState = (t: Transport, mode: RepeatMode, deviceId?: string
   );
 export const setVolumeLevel = (t: Transport, percent: number, deviceId?: string | null) =>
   t.call<void>(withDevice(`/me/player/volume?volume_percent=${Math.min(100, Math.max(0, Math.round(percent)))}`, deviceId), 'PUT');
+
+/**
+ * The song playing and those after it, when `contextUri` is what is playing; undefined when it is not. The only
+ * way to see songs of a playlist Spotify won't list. Spotify gives about 20 at a time, and repeats short lists.
+ */
+export async function fetchComingUp(transport: Transport, contextUri: string): Promise<Song[] | undefined> {
+  const player = await transport.call<{ context?: { uri?: string } | null } | null>('/me/player');
+  if (player?.context?.uri !== contextUri) return undefined;
+  const now = await transport.call<{ currently_playing?: RawTrack | null; queue?: (RawTrack | null)[] } | null>('/me/player/queue');
+  return addComingUp([], [now?.currently_playing, ...(now?.queue ?? [])].filter(isSong).map((track) => mapSong(track)));
+}
+
+/** Adds the songs not listed yet at the end. The others stay where they are, so rows don't move under a finger. */
+export function addComingUp(listed: Song[], comingUp: Song[]): Song[] {
+  const all = new Map(listed.map((song) => [song.id, song]));
+  for (const song of comingUp) if (!all.has(song.id)) all.set(song.id, song);
+  return [...all.values()];
+}

@@ -2,7 +2,7 @@ import type { Method, Transport } from '../src/core';
 
 export interface FakeTrack { id: string; name: string; album: string; artists: string[]; n?: number }
 
-export interface FakeRelease { id: string; name: string; date: string; group?: 'album' | 'single'; by?: string }
+export interface FakeRelease { id: string; name: string; date: string; group?: 'album' | 'single'; by?: string; tracks?: number }
 
 const track = (t: FakeTrack) => ({
   id: t.id,
@@ -22,13 +22,18 @@ export class FakeSpotify implements Transport {
   liked: FakeTrack[] = [];
   playlists: { id: string; name: string; owner: string; collaborative?: boolean; snapshot: string; songs: FakeTrack[] }[] = [];
   albums = new Map<string, FakeTrack[]>();
-  recent: { track: FakeTrack; at: string }[] = [];
+  recent: { track: FakeTrack; at: string; from?: string }[] = [];
   /** Other people's playlists whose songs Spotify does list. */
   publicPlaylists = new Map<string, FakeTrack[]>();
   /** What search finds besides songs, as Spotify sends it: playlist results can hold nulls. */
   foundAlbums: unknown[] = [];
   foundPlaylists: unknown[] = [];
   foundArtists: unknown[] = [];
+  /** Artists by genre, for genre:"..." searches. */
+  genres = new Map<string, string[]>();
+  /** Names of playlists that can be looked up by id. */
+  named = new Map<string, string>();
+  versions = new Map<string, string>();
   /** Releases by artist id, in the order Spotify would return them. */
   releases = new Map<string, FakeRelease[]>();
   top: { short_term: string[]; medium_term: string[] } = { short_term: [], medium_term: [] };
@@ -81,6 +86,11 @@ export class FakeSpotify implements Transport {
       const rows = [...playlist.songs.map((t) => ({ added_at: '2025-06-01T00:00:00Z', item: track(t) })), { item: { id: 'ep', name: 'Episode', type: 'episode', duration_ms: 1 } }, { item: null }];
       return page(rows, url.pathname) as T;
     }
+    const named = /^\/playlists\/([^/]+)$/.exec(url.pathname)?.[1];
+    if (named) {
+      if (!this.named.has(named)) throw { status: 404, message: 'Resource not found' };
+      return { id: named, name: this.named.get(named), snapshot_id: this.versions.get(named), owner: { id: 'spotify', display_name: 'Spotify' }, images: [{ url: `img-${named}`, width: 300 }] } as T;
+    }
     const album = /^\/albums\/([^/]+)$/.exec(url.pathname);
     if (album) {
       const songs = this.albums.get(album[1]!)!;
@@ -107,7 +117,7 @@ export class FakeSpotify implements Transport {
       const rows = (this.releases.get(id) ?? []).filter((r) => (r.group ?? 'album') === url.searchParams.get('include_groups'));
       return page(rows.map((r) => ({
         id: r.id, name: r.name, album_type: r.group ?? 'album', images: [], artists: [{ id: r.by ?? id, name: r.by ?? id }],
-        release_date: r.date, release_date_precision: (['year', 'month', 'day'] as const)[r.date.split('-').length - 1],
+        total_tracks: r.tracks, release_date: r.date, release_date_precision: (['year', 'month', 'day'] as const)[r.date.split('-').length - 1],
       })), url.pathname) as T;
     }
     if (url.pathname === '/me/top/artists') {
@@ -120,6 +130,8 @@ export class FakeSpotify implements Transport {
       const q = url.searchParams.get('q')!.toLowerCase();
       const all = [...this.liked, ...this.playlists.flatMap((p) => p.songs)].filter((t) => t.name.toLowerCase().includes(q));
       const types = url.searchParams.get('type')!.split(',');
+      const genre = /^genre:"(.+)"$/.exec(q)?.[1];
+      if (genre) return { artists: page((this.genres.get(genre) ?? []).map((name) => ({ id: `ar-${name}`, name })), '/search') } as T;
       return {
         ...(types.includes('track') && { tracks: page(all.map(track), '/search') }),
         ...(types.includes('album') && { albums: page(this.foundAlbums, '/search') }),
@@ -128,7 +140,7 @@ export class FakeSpotify implements Transport {
       } as T;
     }
     if (url.pathname === '/me/player/recently-played') {
-      return { items: this.recent.map((r) => ({ track: track(r.track), played_at: r.at })) } as T;
+      return { items: this.recent.map((r) => ({ track: track(r.track), played_at: r.at, context: r.from ? { type: 'playlist', uri: `spotify:playlist:${r.from}` } : null })) } as T;
     }
     throw { status: 404, message: `Unhandled ${path}` };
   }

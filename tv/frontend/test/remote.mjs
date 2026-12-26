@@ -1,6 +1,6 @@
 import { testExit } from './exit.mjs';
 import { testSearch } from './search.mjs';
-import { testBlankPages, testRetryFocus, testSearchRequests, testSinglesOnly } from './searchLoading.mjs';
+import { testRetryFocus, testSearchRequests, testSinglesOnly } from './searchLoading.mjs';
 import assert from 'node:assert/strict';
 import { chromium } from 'playwright-core';
 import { createServer } from 'vite';
@@ -12,7 +12,7 @@ try {
   browser = await chromium.launch({ channel: process.env.TV_BROWSER || 'chrome' });
   await testExit(browser, server.resolvedUrls.local[0]);
   await testSearch(browser, server.resolvedUrls.local[0]);
-  await Promise.all([testSearchRequests, testBlankPages, testRetryFocus, testSinglesOnly].map(test => test(browser, server.resolvedUrls.local[0])));
+  await Promise.all([testSearchRequests, testRetryFocus, testSinglesOnly].map(test => test(browser, server.resolvedUrls.local[0])));
   const page = await browser.newPage();
   page.setDefaultTimeout(5000);
   const errors = [];
@@ -133,7 +133,7 @@ try {
   assert.notDeepEqual(await layout(), firstWall, 'reopening randomizes tile positions');
   await press('Escape', '.now-top button');
   await press('Escape', '.home-nav-item:first-child');
-  // New music: a tile opens its album, the last tile the full list, and Back returns to what was pressed.
+  // New music: an album tile opens its album, the big tile everything new, and Back returns to what was pressed.
   const active = () => page.evaluate(() => document.activeElement.getAttribute('aria-label') ?? document.activeElement.textContent);
   const walkTo = async tile => {
     const path = [];
@@ -144,8 +144,14 @@ try {
     assert.ok(await tile.evaluate(el => el === document.activeElement), `not on the way: ${path.join(' > ')}`);
   };
   await press('ArrowDown', '.qp-tile');
-  const release = page.locator('.qp-section:nth-child(2) .qp-tile').first();
-  await walkTo(release);
+  const all = page.getByRole('button', { name: 'new music', exact: true });
+  await walkTo(all);
+  // the album tiles are the lower row: song, album, song, album
+  assert.equal(await page.locator('.qp-section:nth-child(2) .qp-tile').count(), 5);
+  const release = page.locator('.qp-section:nth-child(2) .qp-tile').nth(2);
+  await page.keyboard.press('ArrowRight');
+  if (!await release.evaluate(el => el === document.activeElement)) await page.keyboard.press('ArrowDown');
+  assert.ok(await release.evaluate(el => el === document.activeElement), await active());
   const releaseName = await active();
   await page.keyboard.press('Enter');
   const albumTitle = page.locator('.page-head .page-title');
@@ -174,23 +180,53 @@ try {
   assert.equal(await active(), artistName);
   await press('Escape', '.qp-section:nth-child(2) .qp-tile');
   assert.equal(await active(), releaseName);
-  const all = page.getByRole('button', { name: 'all new music' });
-  await page.keyboard.press('ArrowRight');
-  await page.keyboard.press('ArrowDown'); // under the second release
-  assert.ok(await all.evaluate(el => el === document.activeElement));
-  await press('Enter', '.pivot-header');
-  await page.waitForSelector('.row');
+  await page.keyboard.press('ArrowLeft');
+  assert.equal(await active(), 'new music');
+  await press('Enter', '[aria-label="new songs"] li:first-child > .row');
   assert.equal(await page.locator('.hub-title').textContent(), 'new music');
-  await press('ArrowDown', '.row');
-  await press('ArrowDown', 'li:nth-child(2) > .row');
+  const firstAlbum = '[aria-label="new albums"] li:first-child > .row';
+  for (let i = 0; i < 8 && !await page.locator(firstAlbum + ':focus').count(); i++) await page.keyboard.press('ArrowDown');
+  await focused(firstAlbum);
   const row = await active();
   await page.keyboard.press('Enter');
   await albumTitle.waitFor();
   assert.ok(row.includes(await albumTitle.textContent()), row);
   await page.waitForTimeout(450);
-  await press('Escape', 'li:nth-child(2) > .row');
+  await press('Escape', firstAlbum);
+  if (await page.locator('.pivot-pane').evaluate(el => el.scrollTop >= 100)) await press('Escape', '[aria-label="new songs"] li:first-child > .row');
   await press('Escape', '.qp-section:nth-child(2) .qp-tile');
-  assert.equal(await active(), 'all new music');
+  assert.equal(await active(), 'new music');
+  // A song tile plays and stays put.
+  const songTile = page.locator('.qp-section:nth-child(2) .qp-tile').nth(1);
+  const songName = await songTile.getAttribute('aria-label');
+  await songTile.focus();
+  await page.keyboard.press('Enter');
+  await page.waitForFunction(name => document.querySelector('.mini')?.textContent.includes(name), songName.split(' · ')[0]);
+  assert.equal(await active(), songName);
+  // Playlists Spotify makes: the big tile lists them, where the remote can open and remove, and Back returns.
+  const spotify = page.getByRole('button', { name: 'from spotify', exact: true });
+  await walkTo(spotify);
+  const mine = '[aria-label="your spotify playlists"]';
+  await press('Enter', mine + ' li:first-child > .row');
+  assert.deepEqual(await page.locator(mine + ' .row-title').allTextContents(), ['Release Radar', 'Discover Weekly', 'Daily Mix 1', 'Flash FM']);
+  assert.equal(await page.locator('.link-box').count(), 0, 'no pasting on a TV');
+  // Their songs show once one plays; Back returns to its row.
+  await page.keyboard.press('Enter');
+  await page.getByText('press play to see the songs').waitFor();
+  await walkTo(page.getByRole('button', { name: 'play', exact: true }).first());
+  await page.keyboard.press('Enter');
+  const comingUp = '[aria-label="playlist songs"]';
+  await page.waitForFunction(list => document.querySelectorAll(list + ' .row').length > 10, comingUp);
+  await press('ArrowDown', comingUp + ' li:first-child > .row');
+  await press('Escape', mine + ' li:first-child > .row');
+  await press('ArrowDown', mine + ' li:nth-child(2) > .row');
+  await press('ArrowRight', mine + ' li:nth-child(2) > .row-heart');
+  await page.keyboard.press('Enter');
+  await page.waitForFunction(list => document.querySelectorAll(list + ' .row').length === 3, mine);
+  await page.waitForFunction(list => document.activeElement.closest(list), mine);
+  await press('Escape', '.qp-section:nth-child(3) .qp-tile');
+  assert.equal(await active(), 'from spotify');
+  assert.equal(await page.locator('.qp-section:nth-child(3) .qp-tile').count(), 4);
   // Playing from history moves that song to the front; the remote stays on it.
   const played = page.locator('.qp-section:last-child .qp-tile').nth(1);
   await walkTo(played);

@@ -15,6 +15,7 @@ import type { Ctx } from '@zplayer/desktop-ui/screens/common';
 import { DiagnosticsPage } from './screens/DiagnosticsPage';
 import { MusicHub } from '@zplayer/desktop-ui/screens/MusicHub';
 import { NewMusicHub } from '@zplayer/desktop-ui/screens/NewMusicHub';
+import { SpotifyHub } from '@zplayer/desktop-ui/screens/SpotifyHub';
 import { PlaylistPage } from '@zplayer/desktop-ui/screens/PlaylistPage';
 import { SearchHub } from '@zplayer/desktop-ui/screens/SearchHub';
 import { SettingsPage } from './screens/SettingsPage';
@@ -254,6 +255,7 @@ export function App({ engine, environment }: { engine: SdkEngine & PlaybackEngin
       case 'music': return <MusicHub ctx={ctx} pivot={route.pivot} />;
       case 'search': return <SearchHub ctx={ctx} />;
       case 'new-music': return <NewMusicHub ctx={ctx} />;
+      case 'spotify': return <SpotifyHub ctx={ctx} />;
       case 'settings': return <SettingsPage ctx={{ ...ctx, engine, snapshot }} onSignOut={account.signOut}
         onReconnect={reconnect && (() => reconnect().then(() => void sync.refresh()))} />;
       case 'diagnostics': return <DiagnosticsPage snapshot={snapshot} environment={environment} onBack={back} />;
@@ -270,7 +272,7 @@ export function App({ engine, environment }: { engine: SdkEngine & PlaybackEngin
       {stack.map((entry, i) => {
         const top = i === stack.length - 1;
         const ctx: Ctx = {
-          engine, prefs, open, back, onPivot, onEdge: swipeTo, menuHasPivots: true, inputEnabled: top && !nowOpen && !fullOpen, action, busy, sync,
+          engine, prefs, open, back, onPivot, onEdge: swipeTo, menuHasPivots: true, pasteLinks: true, inputEnabled: top && !nowOpen && !fullOpen, action, busy, sync,
           playingId: song?.id,
         };
         return <Route key={entry.key} visible={top}>{page(entry.route, ctx)}</Route>;

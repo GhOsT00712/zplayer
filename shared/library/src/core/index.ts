@@ -5,7 +5,6 @@ export { createLibrary, type Library, type LibraryOptions } from './library';
 export { PAGE_SIZE } from './library/queries';
 export { homeReleases } from './library/newMusic';
 export { fetchAccount, missingScopes, REQUIRED_SCOPES, TOP_SCOPE } from './spotify/me';
-export { SEARCH_PAGE, searchAlbums } from './spotify/search';
 export { playlistRefused } from './spotify/playlists';
 export { canFindArtist, isNameOnly } from './spotify/artists';
 export { createArtistLookup } from './library/artistLookup';

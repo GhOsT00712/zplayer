@@ -79,19 +79,7 @@ describe('createPager', () => {
     expect(calls).toBe(2); // a list nobody looks at stops here
     expect(pager.get()).toMatchObject({ items: ['a'], loading: false, done: false });
     while (!pager.get().done) await pager.loadMore();
-    expect(pager.get()).toMatchObject({ items: ['a', 'b'], paused: false });
-  });
-
-  it('pauses after a set number of pages in a row with nothing to show, and goes on when asked', async () => {
-    const pager = createPager(async (offset) => ({ items: offset === 6 ? ['late'] : [], next: offset + 1 }), { pauseAfter: 5 });
-    for (let i = 0; i < 4; i += 1) await pager.loadMore();
-    expect(pager.get().paused).toBe(false);
-    await pager.loadMore();
-    expect(pager.get()).toMatchObject({ items: [], done: false, paused: true });
-    await pager.loadMore();
-    expect(pager.get().paused).toBe(false);
-    await pager.loadMore();
-    expect(pager.get()).toMatchObject({ items: ['late'], done: false, paused: false });
+    expect(pager.get()).toMatchObject({ items: ['a', 'b'] });
   });
 
   it('ends when a page points at itself', async () => {

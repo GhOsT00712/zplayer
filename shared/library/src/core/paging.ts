@@ -5,8 +5,6 @@ export interface PagerState<T> {
   loading: boolean;
   /** No more pages. */
   done: boolean;
-  /** Several pages in a row had nothing to show; more are left, and the next one waits until it is asked for. */
-  paused: boolean;
   error?: unknown;
 }
 
@@ -16,12 +14,10 @@ export interface PagerState<T> {
  *
  * A page can have nothing to show (nulls, episodes, local files) while more follow. The list then stays
  * open, and whoever shows it asks for the next page, so a list nobody looks at reads no further.
- * `pauseAfter` is for lists with no useful end, such as search: that many such pages in a row pause it.
  */
-export function createPager<T>(load: (offset: number) => Promise<Page<T>>, { pauseAfter = Infinity }: { pauseAfter?: number } = {}) {
-  const fresh: PagerState<T> = { items: [], loading: false, done: false, paused: false };
+export function createPager<T>(load: (offset: number) => Promise<Page<T>>) {
+  const fresh: PagerState<T> = { items: [], loading: false, done: false };
   let state = fresh;
-  let blank = 0;
   let next: number | null = 0;
   let generation = 0;
   const listeners = new Set<() => void>();
@@ -34,15 +30,12 @@ export function createPager<T>(load: (offset: number) => Promise<Page<T>>, { pau
     if (state.loading || next === null) return;
     const mine = generation;
     const from = next;
-    set({ loading: true, error: undefined, paused: false });
+    set({ loading: true, error: undefined });
     try {
       const page = await load(from);
       if (mine !== generation) return;
       next = page.next === from ? null : page.next; // a page that points at itself would never end
-      blank = page.items.length ? 0 : blank + 1;
-      const paused = next !== null && blank >= pauseAfter;
-      if (paused) blank = 0;
-      set({ items: [...state.items, ...page.items], loading: false, done: next === null, paused });
+      set({ items: [...state.items, ...page.items], loading: false, done: next === null });
     } catch (error) {
       if (mine === generation) set({ loading: false, error });
     }
@@ -59,7 +52,6 @@ export function createPager<T>(load: (offset: number) => Promise<Page<T>>, { pau
     reset() {
       generation += 1;
       next = 0;
-      blank = 0;
       state = fresh;
       listeners.forEach((listener) => listener());
       return loadMore();
@@ -79,8 +71,7 @@ export function createPager<T>(load: (offset: number) => Promise<Page<T>>, { pau
           offset = page.next;
         } while (offset !== null && items.length < wanted);
         next = offset;
-        blank = 0;
-        set({ items, loading: false, done: offset === null, paused: false });
+        set({ items, loading: false, done: offset === null });
       } catch (error) {
         if (mine === generation) set({ loading: false, error });
       }

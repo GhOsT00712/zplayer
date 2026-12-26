@@ -12,6 +12,7 @@ import { usePrefs } from '@zplayer/desktop-ui/usePrefs';
 import { StartPage } from '@zplayer/desktop-ui/screens/StartPage';
 import { MusicHub } from '@zplayer/desktop-ui/screens/MusicHub';
 import { NewMusicHub } from '@zplayer/desktop-ui/screens/NewMusicHub';
+import { SpotifyHub } from '@zplayer/desktop-ui/screens/SpotifyHub';
 import { AlbumPage } from '@zplayer/desktop-ui/screens/AlbumPage';
 import { ArtistPage } from '@zplayer/desktop-ui/screens/ArtistPage';
 import { PlaylistPage } from '@zplayer/desktop-ui/screens/PlaylistPage';
@@ -217,6 +218,7 @@ function Player({ topArtists, target, prefs, sync, signOut }: {
       case 'music': return <MusicHub ctx={ctx} pivot={route.pivot} />;
       case 'search': return <SearchHub ctx={ctx} />;
       case 'new-music': return <NewMusicHub ctx={ctx} />;
+      case 'spotify': return <SpotifyHub ctx={ctx} />;
       case 'settings': return settings;
       case 'album': return <AlbumPage ctx={ctx} {...route} />;
       case 'artist': return <ArtistPage ctx={ctx} {...route} />;

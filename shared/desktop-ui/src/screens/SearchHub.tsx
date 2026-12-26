@@ -1,37 +1,31 @@
-import { useState, type ReactNode } from 'react';
-import { useSearch, type InfiniteList, type SearchLists } from '@zplayer/library/react';
-import { Hub, Row, SearchBox, type PivotItem } from '@zplayer/theme';
-import { artOf } from '../format';
-import { AlbumRows, Infinite, SongRows, type Ctx } from './common';
+import { useState } from 'react';
+import { useSearch } from '@zplayer/library/react';
+import { DataView, Hub, MoreSection, Row, SearchBox } from '@zplayer/theme';
+import { artOf, statusOf, waitOf } from '../format';
+import { AlbumRows, SongRows, type Ctx } from './common';
 
-/** For screen readers: which pivots have results, so a match in another one is not missed. */
-function statusOf({ songs, albums, playlists, artists }: SearchLists) {
-  const found = Object.entries({ songs, albums, playlists, artists }).filter(([, list]) => list.items.length).map(([name]) => name);
-  if (found.length) return `found ${found.join(', ')}`;
-  if (songs.error) return 'search failed';
-  return songs.done ? 'nothing found' : '';
-}
-
-/** Spotify search. One request fills all four pivots; each loads its next 10 on scroll. */
+/** Spotify search: the best songs, albums, playlists and artists on one page. */
 export function SearchHub({ ctx }: { ctx: Ctx }) {
   const [text, setText] = useState('');
-  const search = useSearch(text);
-  const pivot = <T,>(name: string, list: InfiniteList<T>, rows: (items: T[]) => ReactNode): PivotItem => ({
-    id: name, label: name, render: () => text.trim()
-      ? <Infinite list={list} label={`${name} found`} empty={`no ${name} match "${search.query}"`}>{rows}</Infinite>
-      : <p className="empty">search songs, albums, playlists and artists on Spotify</p>,
-  });
-  const pivots = [
-    pivot('songs', search.songs, songs => <SongRows ctx={ctx} songs={songs} />),
-    pivot('albums', search.albums, albums => <AlbumRows ctx={ctx} albums={albums} />),
-    pivot('playlists', search.playlists, playlists => playlists.map((playlist, i) =>
-      <Row key={`${playlist.id}-${i}`} index={i} title={playlist.title} art={artOf(playlist.artwork)}
-        meta={playlist.owner ? `by ${playlist.owner}` : undefined}
-        onClick={() => ctx.open({ kind: 'playlist', playlist })} />)),
-    pivot('artists', search.artists, artists => artists.map((artist, i) =>
-      <Row key={`${artist.id}-${i}`} index={i} title={artist.name} art={artOf(artist.artwork)}
-        onClick={() => ctx.open({ kind: 'artist', ...artist })} />)),
-  ];
-  return <Hub title="search" items={pivots} inputEnabled={ctx.inputEnabled} onBack={ctx.back} onEdge={ctx.onEdge} plain={ctx.menuHasPivots} keepHeaders
-    subheader={<SearchBox value={text} onChange={setText} autoFocus status={text.trim() && statusOf(search)} />} />;
+  const { data, error, retry } = useSearch(text);
+  const typed = text.trim();
+  const found = data ? (['songs', 'albums', 'playlists', 'artists'] as const).filter(kind => data[kind].length) : [];
+  // the answer to the last query stays until the next one is in, but "nothing" is only said about what is typed now
+  const state = error ? statusOf(error) === 429 ? 'rate-limited' : 'error' : found.length ? 'normal' : data?.query === typed ? 'empty' : 'loading';
+  const status = !typed ? '' : state === 'normal' ? `found ${found.join(', ')}` : state === 'empty' ? 'nothing found' : state === 'loading' ? '' : 'search failed';
+  const results = () => !typed ? <p className="empty">search songs, albums, playlists and artists on Spotify</p>
+    : <DataView state={state} empty={`nothing matches "${typed}"`} retryAfter={waitOf(error)} onRetry={retry}>
+      {data && <div key={data.query}>
+        {data.songs.length > 0 && <MoreSection title="songs" items={data.songs} rows={songs => <SongRows ctx={ctx} songs={songs} />} />}
+        {data.albums.length > 0 && <MoreSection title="albums" items={data.albums} rows={albums => <AlbumRows ctx={ctx} albums={albums} />} />}
+        {data.playlists.length > 0 && <MoreSection title="playlists" items={data.playlists} rows={playlists => playlists.map((playlist, i) =>
+          <Row key={playlist.id} index={i} title={playlist.title} art={artOf(playlist.artwork)}
+            meta={playlist.owner ? `by ${playlist.owner}` : undefined} onClick={() => ctx.open({ kind: 'playlist', playlist })} />)} />}
+        {data.artists.length > 0 && <MoreSection title="artists" items={data.artists} rows={artists => artists.map((artist, i) =>
+          <Row key={artist.id} index={i} title={artist.name} art={artOf(artist.artwork)} onClick={() => ctx.open({ kind: 'artist', ...artist })} />)} />}
+      </div>}
+    </DataView>;
+  return <Hub title="search" items={[{ id: 'search', label: 'search', render: results }]} inputEnabled={ctx.inputEnabled} onBack={ctx.back}
+    onEdge={ctx.onEdge} plain={ctx.menuHasPivots}
+    subheader={<SearchBox value={text} onChange={setText} autoFocus status={status} />} />;
 }

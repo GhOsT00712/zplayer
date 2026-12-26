@@ -6,7 +6,7 @@ const root = () => document.querySelector('.mosaic') ?? document.querySelector('
 const primary = () => root().querySelector<HTMLElement>(
   '.mosaic-controls button:nth-child(2), .now-controls button:nth-child(3), ' +
   '.route:not([hidden]) input[type=search], .route:not([hidden]) [aria-selected=true], .route:not([hidden]) .qp-tile, ' +
-  '.route:not([hidden]) .page-actions button:enabled, .route:not([hidden]) .page-body button:enabled, .route:not([hidden]) .text-page-body button:enabled, .pair button:enabled'
+  '.route:not([hidden]) .pivot-pane button:enabled, .route:not([hidden]) .page-actions button:enabled, .route:not([hidden]) .page-body button:enabled, .route:not([hidden]) .text-page-body button:enabled, .pair button:enabled'
 ) ?? root().querySelector<HTMLElement>('button:enabled');
 
 function focus(el?: HTMLElement | null) {
@@ -69,6 +69,14 @@ function keepPlace() {
     return true;
   };
   return {
+    /** A page whose list is not there yet: the focus waits in it for the first row. False when there is nothing to wait for. */
+    awaitRows() {
+      const pane = document.querySelector<HTMLElement>('.route:not([hidden]) .pivot-pane[role=region]');
+      if (!pane?.offsetWidth || pane.querySelector('button:enabled') || pane.closest('.route')!.querySelector('input[type=search]')) return false;
+      place = pane;
+      above = null;
+      return settle();
+    },
     note(el: HTMLElement) {
       if (el === place) return;
       const button = el.matches('.state-msg button, .loading-row button');
@@ -140,7 +148,10 @@ export function useRemote(layer: string, back: () => boolean, media: (key: strin
       kept.note(el);
     };
     document.addEventListener('focusin', remember);
-    const frame = requestAnimationFrame(() => focus(previous?.offsetWidth ? previous : primary()));
+    const frame = requestAnimationFrame(() => {
+      if (previous?.offsetWidth) focus(previous);
+      else if (root() !== document || !kept.awaitRows()) focus(primary());
+    });
     const observer = new MutationObserver(() => {
       if (!kept.changed() && document.activeElement === document.body) focus(primary());
     });

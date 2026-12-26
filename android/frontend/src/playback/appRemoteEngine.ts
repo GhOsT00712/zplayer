@@ -224,7 +224,23 @@ export class AppRemoteEngine implements PlaybackEngine {
     if (queue.length) this.whenConnected(() => this.remote!.playTracks(JSON.stringify(queue), true, ''));
   }
 
+  /**
+   * The Spotify app starts at a place in the list; only the Web API can start at a song, and only once the app is
+   * the active player. When it isn't, the list is started first.
+   */
+  private async playFrom(contextUri: string, songUri: string) {
+    const start = () => playContext(this.transport, contextUri, songUri);
+    const noPlayer = (error: unknown) => (error as { status?: number } | undefined)?.status === 404;
+    try { return await start(); } catch (error) { if (!noPlayer(error) || !this.remote) throw error; }
+    this.whenConnected(() => this.remote!.play(contextUri));
+    for (let tries = 3; ; tries--) {
+      await new Promise(resolve => window.setTimeout(resolve, 1200));
+      try { return await start(); } catch (error) { if (!noPlayer(error) || tries <= 1) throw error; }
+    }
+  }
+
   async playContext(contextUri: string, offsetUri?: string, index?: number) {
+    if (offsetUri && index === undefined) return this.playFrom(contextUri, offsetUri);
     this.whenConnected(() => {
       if (offsetUri && index !== undefined) this.remote!.playAt(contextUri, index);
       else this.remote!.play(contextUri);

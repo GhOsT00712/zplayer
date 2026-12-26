@@ -20,7 +20,7 @@ describe('the daily check', () => {
   const liked = (id: string, artist: string, ago: number) =>
     ({ song: { id, uri: id, title: id, artists: [{ id: `ar-${artist}`, name: artist }], album: { id: 'a', name: 'a' }, durationMs: 1 }, likedAt: NOW - ago * DAY });
   const run = (options: Partial<Parameters<typeof refreshNewMusic>[0]> = {}) =>
-    refreshNewMusic({ transport: spotify, db, canReadTop: false, now: () => clock, sleep: async () => void (slept += 1), ...options });
+    refreshNewMusic({ transport: spotify, db, canReadTop: false, genres: [], now: () => clock, sleep: async () => void (slept += 1), ...options });
   const artistCalls = () => spotify.calls.filter((c) => c.includes('/artists/ar-') && c.includes('=album&')).map((c) => /ar-(\w+)/.exec(c)![1]);
   const checked = async () => (await loadNewMusic(db))!.artists.filter((a) => a.checkedAt !== undefined).map((a) => a.name);
 
@@ -38,7 +38,7 @@ describe('the daily check', () => {
     await run();
     expect(artistCalls()).toEqual(['A', 'B', 'C']);
     expect(spotify.calls.some((c) => c.includes('/me/top'))).toBe(false);
-    expect(newMusicView(await loadNewMusic(db), clock).releases.map((r) => r.album.id)).toEqual(['a1']);
+    expect(newMusicView(await loadNewMusic(db), clock).albums.map((r) => r.album.id)).toEqual(['a1']);
     spotify.calls = [];
     clock += CHECK_EVERY_MS - 1;
     await run();
@@ -53,7 +53,7 @@ describe('the daily check', () => {
     await mergeSongs(db, Array.from({ length: 12 }, (_, i) => liked(`more${i}`, `M${i}`, 2)));
     const shownAfter: number[] = [];
     await run({ onChange: () => void shownAfter.push(artistCalls().length) });
-    expect(shownAfter).toEqual([0, 10, 15]);
+    expect(shownAfter).toEqual([0, 10, 15, 15]); // then genres
     expect(slept).toBe(5);
   });
 
@@ -95,7 +95,7 @@ describe('the daily check', () => {
     clock += CHECK_EVERY_MS;
     spotify.failOn = () => ({ status: null, message: 'Network request failed' });
     await run();
-    expect(newMusicView(await loadNewMusic(db), clock).releases).toHaveLength(1);
+    expect(newMusicView(await loadNewMusic(db), clock).albums).toHaveLength(1);
     spotify.calls = [];
     spotify.failOn = (path) => (path.includes('ar-A') ? { status: 500, message: 'Oops' } : undefined);
     clock += 16 * 60_000;
@@ -112,7 +112,7 @@ describe('the daily check', () => {
     spotify.failOn = (path) => (path.includes('ar-A') ? { status: 404, message: 'Not found' } : undefined);
     await run();
     expect(artistCalls()).toEqual(['A', 'B', 'C']);
-    expect(newMusicView(await loadNewMusic(db), clock).releases).toEqual([]);
+    expect(newMusicView(await loadNewMusic(db), clock).albums).toEqual([]);
   });
 
   // The proxy may have to renew the sign-in first, and passes on what the token address said.
@@ -160,7 +160,7 @@ describe('the daily check', () => {
     const reads: Promise<void>[] = [];
     await run({ onChange: () => void reads.push(status().then((s) => void seen.push(s))) });
     await Promise.all(reads);
-    expect(seen).toEqual(['checking', 'ready']);
+    expect(seen).toEqual(['checking', 'checking', 'ready']);
   });
 
   it('writes nothing for the old account after another one signs in, and stops on sign-out', async () => {
@@ -186,12 +186,67 @@ describe('the daily check', () => {
     let music = 0;
     library.subscribe(() => { songs += 1; });
     library.subscribeNewMusic(() => { music += 1; });
-    await library.refreshNewMusic({ canReadTop: false, sleep: async () => {} });
-    expect([songs, music]).toEqual([0, 2]);
-    expect((await library.newMusic()).releases).toHaveLength(1);
+    await library.refreshNewMusic({ canReadTop: false, genres: [], sleep: async () => {} });
+    expect([songs, music]).toEqual([0, 3]);
+    expect((await library.newMusic()).albums).toHaveLength(1);
     spotify.me = 'other';
     await library.sync();
-    expect((await library.newMusic()).releases).toEqual([]);
-    expect(music).toBe(3); // home drops the old account's releases at once
+    expect((await library.newMusic()).albums).toEqual([]);
+    expect(music).toBe(4); // home drops the old account's releases at once
+  });
+
+  describe('in your genres', () => {
+    const genres = ['folk', 'metal'];
+    const searches = () => spotify.calls.filter((c) => c.includes('/search')).map((c) => new URL(c.slice(4), 'https://x').searchParams.get('q'));
+    const view = async () => newMusicView(await loadNewMusic(db), clock);
+    beforeEach(() => {
+      spotify.genres.set('folk', ['A', 'New']).set('metal', ['Loud']);
+      spotify.releases.set('ar-New', [{ id: 'n1', name: 'n1', date: day(1), group: 'single' }]);
+      spotify.releases.set('ar-Loud', [{ id: 'l1', name: 'l1', date: day(1) }]);
+    });
+
+    it('works out the genres from your artists, then finds others in them', async () => {
+      await run({ genres });
+      const music = await view();
+      expect(music.genres).toEqual(['folk']);
+      expect(music.songs.map((r) => r.album.id)).toEqual(['n1']);
+      expect(music.albums.map((r) => r.album.id)).toEqual(['a1']); // nothing by Loud
+    });
+
+    it('reads the genres once a month and the rest once a day', async () => {
+      await run({ genres });
+      expect(searches()).toEqual(['genre:"folk"', 'genre:"folk"', 'genre:"metal"', 'genre:"metal"']);
+      spotify.calls = [];
+      await run({ genres });
+      expect(spotify.calls).toEqual([]);
+      clock += CHECK_EVERY_MS;
+      await run({ genres });
+      expect(artistCalls()).toEqual(['A', 'B', 'C', 'New']);
+      expect(searches()).toEqual([]);
+      clock += 30 * DAY;
+      await run({ genres });
+      expect(searches()).toHaveLength(4);
+    });
+
+    it('goes on where a rate limit stopped it', async () => {
+      const limit = (q: string) => (path: string) => (path.includes(encodeURIComponent(q)) ? { status: 429, message: 'Slow down (retry after 1800s)' } : undefined);
+      spotify.failOn = limit('genre:"metal"');
+      await run({ genres });
+      expect((await view()).albums).toHaveLength(1); // your artists show meanwhile
+      expect((await view()).genres).toEqual([]);
+      clock += 1_800_001;
+      spotify.calls = [];
+      spotify.failOn = undefined;
+      await run({ genres });
+      expect(artistCalls()).toEqual(['New']);
+      expect(searches()).toEqual(['genre:"metal"', 'genre:"metal"']);
+    });
+
+    it('still shows your artists when none of the genres match', async () => {
+      await run({ genres: ['metal'] });
+      expect(await view()).toMatchObject({ status: 'ready', genres: [], songs: [] });
+      expect((await view()).albums).toHaveLength(1);
+      expect(searches()).toHaveLength(2);
+    });
   });
 });

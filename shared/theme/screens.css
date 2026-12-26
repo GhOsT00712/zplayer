@@ -160,6 +160,7 @@
 .section dt { color: var(--text-2); }
 .section dd { margin: 0; overflow-wrap: anywhere; }
 .section p { color: var(--text-2); margin: 0 0 var(--s2); }
+.section-more { margin-top: var(--s1); }
 .confirm { display: flex; flex-wrap: wrap; gap: 0 28px; }
 .text-link { color: var(--accent-text); font: var(--w-light) 20px/1.4 var(--font); }
 @media (hover: hover) { .text-link:hover { text-decoration: underline; } }
@@ -194,6 +195,9 @@
 }
 .search-box input::placeholder { color: var(--text-2); }
 .search-box input::-webkit-search-cancel-button { filter: grayscale(1); }
+.link-box input { font-size: 22px; }
+.link-box .text-link:disabled { opacity: .5; }
+.link-box p { min-height: 1.4em; margin: var(--s1) 0 0; color: var(--text); }
 .more { margin-top: var(--s2); }
 .pane-label { margin: var(--s3) 0 var(--s1); }
 .pane-label:first-child { margin-top: 0; }

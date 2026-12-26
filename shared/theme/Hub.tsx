@@ -16,7 +16,7 @@ type Direction = 'next' | 'prev';
  * pivot headers, and one content pane. Switch pivots with header clicks, arrow keys,
  * Ctrl+Tab, horizontal wheel / trackpad swipe, or click-and-drag.
  */
-export function Hub({ title, items, initial = 0, brand, actions, background, footer, inputEnabled = true, onBack, subheader, onPivot, onEdge, plain, keepHeaders }: {
+export function Hub({ title, items, initial = 0, brand, actions, background, footer, inputEnabled = true, onBack, subheader, onPivot, onEdge, plain }: {
   title: string;
   items: PivotItem[];
   initial?: number;
@@ -39,10 +39,8 @@ export function Hub({ title, items, initial = 0, brand, actions, background, foo
   onEdge?: (delta: 1 | -1) => void;
   /** The app's own menu already lists the pivots: the big title names the current one and the headers go. */
   plain?: boolean;
-  /** With `plain`: these pivots are not in the app's menu (search), so the title keeps its word and the headers stay. */
-  keepHeaders?: boolean;
 }) {
-  const bare = plain && !keepHeaders;
+  const bare = plain || items.length === 1; // one page needs no header of its own
   const [active, setActive] = useState(initial);
   const [direction, setDirection] = useState<Direction>('next');
   const [seq, setSeq] = useState(0);
@@ -121,7 +119,7 @@ export function Hub({ title, items, initial = 0, brand, actions, background, foo
       </h1>
       {subheader && <div className="hub-sub">{subheader}</div>}
     </header>
-    {!bare && <PivotStrip items={items} active={active} direction={direction} seq={seq} loop={!onEdge}
+    {!bare && <PivotStrip items={items} active={active} direction={direction} seq={seq}
       onSelect={index => index !== active && goTo(index, 'next')} />}
     <div className="pivot-viewport">
       <section key={`${item.id}-${seq}`} className={`pivot-pane enter-${direction}`}
@@ -133,16 +131,15 @@ export function Hub({ title, items, initial = 0, brand, actions, background, foo
   </div>;
 }
 
-/** Headers loop: the active one is always first, the rest follow in order. Where stepping doesn't loop, they stay put. */
-export function PivotStrip({ items, active, direction, seq, loop = true, onSelect }: {
+/** Headers loop: the active one is always first, the rest follow in order. */
+export function PivotStrip({ items, active, direction, seq, onSelect }: {
   items: PivotItem[];
   active: number;
   direction: Direction;
   seq: number;
-  loop?: boolean;
   onSelect: (index: number) => void;
 }) {
-  const ordered = items.map((_, i) => loop ? (active + i) % items.length : i);
+  const ordered = items.map((_, i) => (active + i) % items.length);
   return <div key={seq} className={`pivot-strip enter-${direction}`} role="tablist">
     {ordered.map(index => {
       const pivot = items[index]!;

@@ -31,18 +31,19 @@ export function waitOf(error: unknown): number | undefined {
   return seconds && seconds > 2 ? seconds : undefined; // 2 is the library's guess when Spotify gave no time
 }
 
-/** "12 Dec", or "December 2026" when Spotify only gives the month. */
-export const releasedOn = ({ album, day }: NewRelease) => new Date(`${day}T00:00`).toLocaleDateString(undefined,
-  album.releaseDate!.length < 10 ? { month: 'long', year: 'numeric' } : { day: 'numeric', month: 'short' });
+const shortDate = (day: string) => new Date(`${day}T00:00`).toLocaleDateString(undefined, { day: 'numeric', month: 'short' });
+
+/** "Amber Coast · 23 Dec" */
+export const releaseMeta = ({ album, day }: NewRelease) => `${artistNames(album)} · ${shortDate(day)}`;
 
 /** An album row's second line: "Amber Coast · single · 2024". Plain albums don't say so. */
 export const albumMeta = (album: AlbumSummary, withArtist = true) =>
   [withArtist && artistNames(album), album.kind !== 'album' && album.kind, album.releaseDate?.slice(0, 4)].filter(Boolean).join(' · ');
 
-/** Why the new music list is empty; undefined while it is still loading. */
+/** Why there is no new music; undefined while it is still loading. */
 export function newMusicEmpty(music: NewMusic | undefined, syncError?: string): string | undefined {
   switch (music?.status) {
-    case 'ready': return 'nothing new from your artists in the last three months';
+    case 'ready': return 'nothing new from your artists and genres last week';
     case 'no-artists': return 'like songs in Spotify, and new music by their artists shows up here';
     case 'limited': return 'Spotify asked us to slow down. new music is checked again later';
     case 'failed': return "couldn't check for new music. we'll try again later";

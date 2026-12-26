@@ -91,8 +91,7 @@ export function newMusicView(state: NewMusicState | undefined, now: number): New
   const status = releases.length ? 'ready'
     : state?.rankedAt !== undefined && !artists.length ? 'no-artists'
     : artists.length && artists.every((artist) => artist.checkedAt !== undefined) ? 'ready'
-    : state?.pausedUntil !== undefined && state.pausedUntil > now ? state.pauseReason ?? 'failed'
-    : 'checking';
+    : state?.pauseReason ?? 'checking';
   return { status, releases };
 }
 

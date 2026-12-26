@@ -28,12 +28,13 @@ export class FakeSpotify implements Transport {
   top: { short_term: string[]; medium_term: string[] } = { short_term: [], medium_term: [] };
   me = 'me';
   calls: string[] = [];
-  failOn?: (path: string, method: Method) => unknown;
+  /** The error to throw instead of answering. Like the Rust side, it names the request it is about, unless it says otherwise. */
+  failOn?: (path: string, method: Method) => object | undefined;
 
   async call<T>(path: string, method: Method = 'GET'): Promise<T> {
     this.calls.push(`${method} ${path}`);
     const failure = this.failOn?.(path, method);
-    if (failure) throw failure;
+    if (failure) throw { endpoint: `${method} /v1${path.split('?')[0]}`, ...failure };
     const url = new URL(path, 'https://x');
     const offset = Number(url.searchParams.get('offset') ?? 0);
     const limit = Number(url.searchParams.get('limit') ?? 50);

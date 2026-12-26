@@ -105,6 +105,64 @@ describe('the daily check', () => {
     expect(artistCalls()).toEqual(['A', 'B', 'C']);
   });
 
+  it('an artist Spotify no longer knows has nothing new, and the check goes on', async () => {
+    await run();
+    clock += CHECK_EVERY_MS;
+    spotify.calls = [];
+    spotify.failOn = (path) => (path.includes('ar-A') ? { status: 404, message: 'Not found' } : undefined);
+    await run();
+    expect(artistCalls()).toEqual(['A', 'B', 'C']);
+    expect(newMusicView(await loadNewMusic(db), clock).releases).toEqual([]);
+  });
+
+  // The proxy may have to renew the sign-in first, and passes on what the token address said.
+  it.each([
+    ['the sign-in expired', { status: 400, message: 'Your Spotify session expired', reauthenticate: true }],
+    ['the token address refuses the app', { status: 400, message: 'invalid_client' }],
+  ])('keeps its releases when %s during a check', async (_, failure) => {
+    await run();
+    const before = (await loadNewMusic(db))!.artists;
+    clock += CHECK_EVERY_MS;
+    const token = { endpoint: 'https://accounts.spotify.com/api/token', ...failure };
+    spotify.failOn = (path) => (path.includes('/artists/') ? token : undefined);
+    await run();
+    const { artists, pauseReason } = (await loadNewMusic(db))!;
+    expect(artists).toEqual(before); // nothing dropped, and nobody counted as checked
+    expect(pauseReason).toBe('failed');
+    // the same while asking for top artists
+    clock += CHECK_EVERY_MS;
+    spotify.calls = [];
+    spotify.failOn = (path) => (path.includes('/me/top') ? token : undefined);
+    await run({ canReadTop: true });
+    expect(artistCalls()).toEqual([]);
+    expect((await loadNewMusic(db))!.usedTop).toBe(false);
+  });
+
+  it('ignores a pause that began with the clock ahead', async () => {
+    spotify.failOn = () => ({ status: null, message: 'Network request failed' });
+    clock = NOW + 365 * DAY;
+    await run();
+    clock = NOW;
+    spotify.failOn = undefined;
+    await run();
+    expect(await checked()).toEqual(['A', 'B', 'C']);
+  });
+
+  it('keeps saying why nothing shows until the next check starts, then says it is looking', async () => {
+    spotify.releases.clear();
+    spotify.failOn = (path) => (path.includes('ar-A') ? { status: 429, message: 'Slow down (retry after 1800s)' } : undefined);
+    await run();
+    clock += 1_800_001;
+    const status = async () => newMusicView(await loadNewMusic(db), clock).status;
+    expect(await status()).toBe('limited');
+    spotify.failOn = undefined;
+    const seen: string[] = [];
+    const reads: Promise<void>[] = [];
+    await run({ onChange: () => void reads.push(status().then((s) => void seen.push(s))) });
+    await Promise.all(reads);
+    expect(seen).toEqual(['checking', 'ready']);
+  });
+
   it('writes nothing for the old account after another one signs in, and stops on sign-out', async () => {
     const original = spotify.call.bind(spotify);
     spotify.call = async <T,>(path: string, method?: never) => {

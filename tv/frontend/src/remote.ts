@@ -44,7 +44,9 @@ function move(from: HTMLElement, key: string) {
   }
   // Up and Down go through the whole scrolling page before leaving it for the menu or the player bar.
   const pane = horizontal ? null : from.closest<HTMLElement>(panes);
-  focus((pane && nearest(from, pane, horizontal, sign)) ?? nearest(from, root(), horizontal, sign));
+  const next = (pane && nearest(from, pane, horizontal, sign)) ?? nearest(from, root(), horizontal, sign);
+  // Coming to the pivot headers from above or below means the one that is showing, not the nearest.
+  focus(!horizontal && next?.matches('.pivot-header') ? next.parentElement!.querySelector<HTMLElement>('[aria-selected=true]') : next);
 }
 
 const panes = '.pivot-pane, .page-scroll, .text-page-scroll';

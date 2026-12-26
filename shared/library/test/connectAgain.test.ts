@@ -1,6 +1,6 @@
 import 'fake-indexeddb/auto';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { createLibrary, openLibraryDb, type Library, type Method, type Transport } from '../src/core';
+import { createLibrary, openLibraryDb, withBackoff, type Library, type Method, type Transport } from '../src/core';
 import { AccountChanged } from '../src/core/sync/accountGuard';
 import { connectAgain, signIn } from '../src/react/connect';
 import type { AuthPort } from '../src/react/LibraryProvider';
@@ -171,6 +171,19 @@ describe('connecting again', () => {
     await library.sync();
     expect(await old).toBe('stopped');
     expect((await ids()).every((id) => id.startsWith('b'))).toBe(true);
+  });
+
+  it('a like waiting out a rate limit is not sent to the new account', async () => {
+    let limited = true;
+    before = (p) => { if (p.startsWith('/me/library') && limited) { limited = false; throw { status: 429, message: 'Slow down (retry after 1s)' }; } };
+    const app = await createLibrary({ transport: withBackoff(transport), db: await openLibraryDb(`again-${(n += 1)}`) });
+    const like = app.like({ id: 'x', uri: 'spotify:track:x', title: 'x', artists: [], album: { id: 'al', name: 'al' }, durationMs: 1 }).catch(() => 'stopped');
+    await settle();
+    await connectAgain(auth, app);
+    expect(await like).toBe('stopped');
+    await new Promise((resolve) => setTimeout(resolve, 1_100));
+    expect(b.calls).toEqual([]);
+    expect([...(await app.likedIds())]).toEqual([]);
   });
 
   it('a new-music check stops without a pause, so the new sign-in is checked right away', async () => {

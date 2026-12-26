@@ -1,4 +1,4 @@
-import type { Transport } from '../transport';
+import { withBackoff, type Transport } from '../transport';
 
 /** A job was stopped because the account it worked for may no longer be the one signed in. */
 export class AccountChanged extends Error {
@@ -68,7 +68,12 @@ export function createAccountGuard() {
     },
     /** Something the user just did. Never waits for a sign-in, but the next account's work waits for it. */
     action<T>(transport: Transport, work: (transport: Transport) => Promise<T>): Promise<T> {
-      return track(work(within(session, transport, () => {})), session);
+      const mine = session;
+      const nobody = () => {};
+      // Checked again before every try: a like waiting out a rate limit must not reach the next account.
+      const { once } = transport;
+      const each = once ? withBackoff(within(mine, { call: once }, nobody)) : transport;
+      return track(work(within(mine, each, nobody)), mine);
     },
   };
 }

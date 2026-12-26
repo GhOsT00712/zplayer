@@ -5,6 +5,8 @@ export type Method = 'GET' | 'PUT' | 'POST' | 'DELETE';
 /** How the library reaches Spotify: Tauri's `spotify_api` command in the apps, fake data in previews. */
 export interface Transport {
   call<T>(path: string, method?: Method, body?: unknown): Promise<T>;
+  /** `call` without waiting and trying again, where `call` does that. */
+  once?<T>(path: string, method?: Method, body?: unknown): Promise<T>;
 }
 
 /** Seconds from "(retry after 12s)" in a Failure message, as the Rust proxy writes it. */
@@ -32,6 +34,7 @@ const defaultSleep = (ms: number) => new Promise<void>((resolve) => setTimeout(r
 export function withBackoff(inner: Transport, options: BackoffOptions = {}): Transport {
   const { retries = 4, sleep = defaultSleep, maxWaitSeconds = 60 } = options;
   return {
+    once: (path, method, body) => inner.call(path, method, body),
     async call<T>(path: string, method?: Method, body?: unknown): Promise<T> {
       for (let attempt = 0; ; attempt += 1) {
         try {

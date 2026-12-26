@@ -24,6 +24,7 @@ import { useRemote } from './remote';
 const fullscreen = { enter: async () => {}, exit: async () => {} };
 const home = { id: 0, route: { kind: 'home' } as RouteName };
 const destination = 'tv-connect-device';
+const linkHelp = 'type or paste the playlist link from Spotify. The keyboard in the Google TV app on your phone can paste it here';
 
 export function App({ target }: { target: { id?: string } }) {
   const account = useAccount();
@@ -89,6 +90,12 @@ function Player({ topArtists, target, prefs, sync, signOut }: {
   const top = stack[stack.length - 1]!;
   const open = (route: RouteName) => setStack([...stack, { id: next.current++, route }]);
   const onPivot = (pivot: number) => setStack(s => s.map((entry, i) => i === s.length - 1 && entry.route.kind === 'music' ? { ...entry, route: { ...entry.route, pivot } } : entry));
+  const goHome = () => {
+    if (stack.length > 1) return setStack([home]);
+    const tile = document.querySelector<HTMLElement>('.qp-tile');
+    tile?.focus({ preventScroll: true });
+    document.querySelector('.home-panorama')?.scrollTo({ left: 0 });
+  };
   const back = () => {
     if (full) closeFull();
     else if (now) setNow(false);
@@ -208,7 +215,7 @@ function Player({ topArtists, target, prefs, sync, signOut }: {
     </Section>
     <Section title="account">
       <p>Signing out needs your phone to connect this TV again.</p>
-      {!topArtists && <p>To let new music include what you play elsewhere in Spotify, update ZPLAYER on your phone first, then sign out here and connect again.</p>}
+      {!topArtists && <p>To let new muzic include what you play elsewhere in Spotify, update ZPLAYER on your phone first, then sign out here and connect again.</p>}
       <ConfirmButton label="sign out" disabled={busy} onConfirm={() => action(async () => {
         await signOut();
         localStorage.removeItem(destination);
@@ -255,10 +262,11 @@ function Player({ topArtists, target, prefs, sync, signOut }: {
   }, [now, artist?.id, transport]);
   return <PageBackground.Provider value={setBackground}>
     <Shell background={background ?? track?.art}
-      header={<TopMenu menu={menu} current={menu.findIndex(m => m.label === current)} onBack={stack.length > 1 ? back : undefined} />}
+      header={<TopMenu menu={menu} current={menu.findIndex(m => m.label === current)} onBack={stack.length > 1 ? back : undefined}
+        onHome={goHome} />}
       footer={track && <MiniPlayer track={track} controls={controls} onOpen={() => setNow(true)} />}>
       {stack.map(entry => <Route key={entry.id} visible={entry.id === top.id}>{page(entry.route, {
-        engine, prefs, open, back, onPivot, inputEnabled: false, action, busy, sync, playingId: song?.id,
+        engine, prefs, open, back, onPivot, inputEnabled: false, linkHelp, action, busy, sync, playingId: song?.id,
       })}</Route>)}
     </Shell>
     {now && track && <NowPlaying track={track} upNext={upNext} background={portrait} controls={controls} onClose={back} onFullscreen={() => setFull(true)}

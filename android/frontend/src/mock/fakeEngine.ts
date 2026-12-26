@@ -65,6 +65,12 @@ export class FakeEngine implements PlaybackEngine {
     this.context = contextUri;
     this.begin(songs, index);
   }
+  async clearNext() {
+    const { song, positionMs } = this.getState();
+    if (!song) return;
+    this.context = undefined; this.queue = [song]; this.index = 0; this.position = positionMs; this.at = Date.now();
+    this.schedule(); this.emit();
+  }
   async toggle() {
     this.position = this.getState().positionMs; this.at = Date.now(); this.playing = !this.playing;
     this.schedule(); this.emit();

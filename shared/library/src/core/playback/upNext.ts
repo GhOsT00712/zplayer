@@ -34,7 +34,7 @@ const playlistIdIn = (uri?: string) => /^spotify:(?:user:[^:]+:)?playlist:([^:]+
 /** The songs after the one playing and the playlist they come from, read from Spotify when `watch` hears of a change. */
 export function createUpNext({ reader, engine, playlist }: {
   reader: PlayingReader;
-  engine: Pick<PlaybackEngine, 'playContext' | 'playSongs'>;
+  engine: Pick<PlaybackEngine, 'playContext' | 'playSongs' | 'clearNext'>;
   playlist: (id: string) => Promise<PlaylistSummary | undefined>;
 }) {
   let state: UpNextState = { status: 'loading', songs: [] };
@@ -141,6 +141,18 @@ export function createUpNext({ reader, engine, playlist }: {
       if (!watched) return;
       doubt();
       readIn(0);
+    },
+    /** Takes every song off the list; the one playing goes on. */
+    async clear() {
+      if (starting) return;
+      starting = true;
+      try {
+        await engine.clearNext();
+        clear({ status: 'ready', songs: [] });
+        if (watched) readIn(AGAIN_MS);
+      } finally {
+        starting = false;
+      }
     },
     /** Plays a listed song, and lets its playlist or album carry on from there. A second press waits its turn out. */
     async play(song: Song) {

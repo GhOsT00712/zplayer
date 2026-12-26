@@ -20,10 +20,10 @@ function Yours({ ctx }: { ctx: Ctx }) {
       {data?.saved.length ? <SpotifyRows ctx={ctx} label="your spotify playlists" playlists={data.saved} onRemove={id => ctx.action(() => library!.removeSpotifyPlaylist(id))} />
         : <p>play Release Radar, Discover Weekly or a daily mix in Spotify for half a minute, and it shows up here the next time ZPLAYER syncs</p>}
     </Section>
-    {ctx.pasteLinks && <Section title="add a playlist">
-      <p>in Spotify choose share, then copy link, and paste it here</p>
+    <Section title="add a playlist">
+      <p>{ctx.linkHelp ?? 'in Spotify choose share, then copy link, and paste it here'}</p>
       <LinkBox label="playlist link" placeholder="open.spotify.com/playlist/…" onAdd={link => library!.addSpotifyPlaylist(link)} />
-    </Section>}
+    </Section>
   </DataView>;
 }
 

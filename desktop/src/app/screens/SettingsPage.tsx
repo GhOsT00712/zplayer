@@ -53,7 +53,7 @@ function ConnectAgain({ onReconnect, onDone }: { onReconnect: () => Promise<unkn
     void onReconnect().then(onDone).catch(failure => setError(explainSignInError(failure, { platform: 'windows', redirectUri: WINDOWS_REDIRECT }))).finally(() => setBusy(false));
   };
   return <>
-    <p>New music on the start page goes by what you like and play in ZPLAYER. Connect again to include what you play elsewhere in Spotify. Music playing here stops when it connects.</p>
+    <p>New muzic on the start page goes by what you like and play in ZPLAYER. Connect again to include what you play elsewhere in Spotify. Music playing here stops when it connects.</p>
     {error && <p role="alert">{error}</p>}
     <p><button type="button" className="text-link" disabled={busy} onClick={connect}>{busy ? 'waiting for the browser…' : 'connect again'}</button></p>
   </>;
@@ -66,7 +66,7 @@ export function SettingsPage({ ctx, onSignOut, onReconnect }: { ctx: Ctx; onSign
     <Section title="account">
       <p>Signed in to Spotify as {snapshot.account?.name ?? 'your account'}.</p>
       {onReconnect ? <ConnectAgain onReconnect={onReconnect} onDone={() => setConnected(true)} />
-        : connected && <p role="status">Connected. New music now includes what you play elsewhere in Spotify.</p>}
+        : connected && <p role="status">Connected. New muzic now includes what you play elsewhere in Spotify.</p>}
       <ConfirmButton label="sign out" disabled={ctx.busy} onConfirm={() => ctx.action(onSignOut)} />
     </Section>
     <Section title="library">

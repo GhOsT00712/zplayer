@@ -1,7 +1,7 @@
 import { useRef, type CSSProperties, type PointerEvent } from 'react';
 import {
   Backdrop, BackButton, Drift, HeartIcon, NextIcon, PauseIcon, PlayIcon, PreviousIcon, QueueIcon, RepeatIcon, RoundButton,
-  ShuffleIcon, UpNextFrom, UpNextList, formatTime, useLayer, type PlayerControls, type TrackInfo, type UpNextListProps,
+  ShuffleIcon, UpNextFrom, UpNextList, UpNextPlaying, formatTime, useLayer, type PlayerControls, type TrackInfo, type UpNextListProps,
 } from '@zplayer/theme';
 import { DevicesIcon, WallIcon } from './icons';
 
@@ -104,12 +104,7 @@ export function PhoneNowPlaying({ track, controls, upNext, queueOpen, onQueue, o
       <h2 className="pn-queue-title">up next</h2>
       <UpNextFrom {...upNext} />
       <div className="pn-queue-list">
-        <p className="t-meta pane-label">playing</p>
-        <div className="next-row is-active">
-          <img src={track.art} alt="" />
-          <span className="next-copy"><span className="next-title truncate">{track.title}</span><span className="t-meta truncate">{track.artist}</span></span>
-        </div>
-        <p className="t-meta pane-label">next</p>
+        <UpNextPlaying {...upNext} track={track} />
         <UpNextList {...upNext} />
       </div>
       <div className="pn-queue-controls">

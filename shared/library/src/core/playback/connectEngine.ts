@@ -2,6 +2,7 @@ import type { Transport } from '../transport';
 import {
   fetchPlayerState,
   pause,
+  playAlone,
   playContext as playContextRequest,
   playUris,
   resume,
@@ -83,6 +84,11 @@ export function createConnectEngine(transport: Transport, options: ConnectEngine
     refresh,
     playSongs: (uris, index) => start(id => playUris(transport, uris, index, id)),
     playContext: (contextUri, offsetUri) => start(id => playContextRequest(transport, contextUri, offsetUri, id)),
+    clearNext: () => command(async () => {
+      if (!state.song) return;
+      const positionMs = state.positionMs + (state.playing ? Date.now() - stateAt : 0);
+      await playAlone(transport, { uri: state.song.uri, positionMs, playing: state.playing, deviceId: state.deviceId ?? deviceId() });
+    }),
     toggle: () => command(() => (state.playing ? pause(transport, deviceId()) : resume(transport, deviceId()))),
     next: () => command(() => skipNext(transport, deviceId())),
     previous: () => command(() => skipPrevious(transport, deviceId())),

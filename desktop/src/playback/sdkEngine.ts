@@ -1,6 +1,6 @@
 import { invoke } from '@tauri-apps/api/core';
 import {
-  createHoldOff, messageOf, setRepeatState, setShuffleState, setVolumeLevel, withBackoff,
+  createHoldOff, messageOf, playAlone, setRepeatState, setShuffleState, setVolumeLevel, withBackoff,
   type Account, type Device, type PlaybackEngine, type PlaybackState, type RepeatMode, type RequestKind, type Song, type Transport,
 } from '@zplayer/library';
 import { loadSdk, type SdkPlayer, type SdkState, type SpotifyTrack } from './sdk';
@@ -27,7 +27,7 @@ interface SpotifyDevice {
   is_active: boolean;
   is_restricted: boolean;
 }
-type Start = { uris: string[] } | { context_uri: string; offset?: { uri: string } };
+type Start = { uris: string[]; position_ms?: number } | { context_uri: string; offset?: { uri: string } };
 
 const PLAYER_NAME = 'ZPLAYER';
 
@@ -326,6 +326,13 @@ export class SdkEngine implements PlaybackEngine {
 
   playContext(contextUri: string, offsetUri?: string) {
     return this.play({ context_uri: contextUri, ...(offsetUri ? { offset: { uri: offsetUri } } : {}) });
+  }
+
+  async clearNext() {
+    const { song, playing, positionMs } = this.getState();
+    if (!song) return;
+    const deviceId = this.snapshot.mode === 'in-app playback' ? this.snapshot.sdkDeviceId : this.snapshot.targetId;
+    await playAlone(this.commands, { uri: song.uri, positionMs, playing, deviceId, start: body => this.play(body) });
   }
 
   toggle() { return this.control('toggle'); }

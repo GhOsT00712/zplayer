@@ -27,8 +27,6 @@ export interface HomeSection {
   tiles: HomeTile[];
   /** Heading in the accent colour (the first section). */
   accent?: boolean;
-  /** Heading aligned to the right edge of its tiles, as for pins. */
-  alignEnd?: boolean;
   /** Empty outlined squares to show after the tiles, so the cluster keeps its shape. */
   placeholders?: number;
   /** Short hint shown in an outlined box inside the cluster (for example how to pin). */
@@ -47,19 +45,24 @@ function HomeTileButton({ tile, index }: { tile: HomeTile; index: number }) {
   </button>;
 }
 
+/** The accent strip on the left edge: goes home, and on home back to its start. */
+export function HomeStrip({ onHome, className = '' }: { onHome: () => void; className?: string }) {
+  return <button type="button" className={`home-strip ${className}`} aria-label="home" title="home" onClick={onHome} data-no-swipe />;
+}
+
 /**
  * The top menu: accent strip, small back button and the lowercase menu words. Shown above every
  * screen except the playing window. The current section is white, the rest grey. In narrow windows
  * it stacks vertically on home (`stack`) and becomes one sideways-scrolling row elsewhere.
  */
-export function TopMenu({ menu, current = 0, onBack, stack }: {
-  menu: MenuEntry[]; current?: number; onBack?: () => void; stack?: boolean;
+export function TopMenu({ menu, current = 0, onBack, onHome, stack }: {
+  menu: MenuEntry[]; current?: number; onBack?: () => void; onHome: () => void; stack?: boolean;
 }) {
   // A swipe can move to a section whose word is scrolled out of a narrow window.
   const nav = useRef<HTMLElement>(null);
   useEffect(() => { nav.current?.querySelector('.is-current')?.scrollIntoView({ block: 'nearest', inline: 'nearest' }); }, [current]);
   return <div className={`top-menu${stack ? ' is-stacked' : ''}`}>
-    <span className="home-strip" aria-hidden="true" />
+    <HomeStrip onHome={onHome} />
     <header className="home-top" data-tauri-drag-region data-no-swipe>
       <button type="button" className="home-back" aria-label="back" title="back" disabled={!onBack} onClick={onBack}><BackIcon /></button>
       <nav ref={nav} className="home-nav" aria-label="Main menu">
@@ -88,12 +91,17 @@ export function HomeScreen({ menu, sections, onBack }: { menu?: MenuEntry[]; sec
     el.addEventListener('wheel', onWheel, { passive: true });
     return () => el.removeEventListener('wheel', onWheel);
   }, []);
+  const toStart = () => {
+    const start = { left: 0, top: 0, behavior: 'smooth' } as const;
+    panorama.current?.scrollTo(start);
+    panorama.current?.parentElement?.scrollTo(start);
+  };
   const [focused, setFocused] = useState<{ section: string; name: string }>();
   let index = 0;
   return <div className="home">
-    {menu && <TopMenu menu={menu} onBack={onBack} stack />}
+    {menu && <TopMenu menu={menu} onBack={onBack} onHome={toStart} stack />}
     <div className="home-panorama" ref={panorama}>
-      {sections.map(section => <section key={section.title} className={`qp-section${section.alignEnd ? ' is-end' : ''}`}
+      {sections.map(section => <section key={section.title} className="qp-section"
         onFocus={event => setFocused({ section: section.title, name: event.target.closest('.qp-tile:not(.is-icon)')?.getAttribute('aria-label') ?? '' })}
         onBlur={() => setFocused(undefined)}>
         <h2 className={`qp-title${section.accent ? ' is-accent' : ''}`}>{section.title}</h2>

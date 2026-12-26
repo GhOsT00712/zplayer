@@ -18,7 +18,7 @@ export function StartPage({ ctx, limit = 9 }: { ctx: Ctx; limit?: number }) {
     .filter(({ song }, n, all) => song.album.artwork && all.findIndex(o => o.song.album.artwork === song.album.artwork) === n).slice(0, 4);
 
   const songTiles: HomeTile[] = [
-    { key: 'songs', label: 'songs', icon: <HeartIcon filled />, big: true, onClick: () => ctx.open({ kind: 'music', pivot: PIVOT.songs }) },
+    { key: 'songs', label: 'liked songs', icon: <HeartIcon filled />, big: true, onClick: () => ctx.open({ kind: 'music', pivot: PIVOT.songs }) },
     ...covers.map(({ song, i }) => ({
       key: song.id, label: `${song.title} · ${artistNames(song)}`, art: song.album.artwork,
       onClick: () => ctx.action(() => ctx.engine.playSongs(songs.items.map(item => item.uri), i)),
@@ -26,7 +26,7 @@ export function StartPage({ ctx, limit = 9 }: { ctx: Ctx; limit?: number }) {
   ];
   const fresh = music ? homeReleases(music) : [];
   const newTiles: HomeTile[] = [
-    { key: 'new', label: 'new music', icon: <NoteIcon />, big: true, onClick: () => ctx.open({ kind: 'new-music' }) },
+    { key: 'new', label: 'new muzic', icon: <NoteIcon />, big: true, onClick: () => ctx.open({ kind: 'new-music' }) },
     ...fresh.map(release => ({
       key: release.album.id, label: `${release.album.name} · ${artistNames(release.album)}`, art: release.album.artwork, onClick: openRelease(ctx, release),
     })),
@@ -48,9 +48,9 @@ export function StartPage({ ctx, limit = 9 }: { ctx: Ctx; limit?: number }) {
   }));
 
   return <HomeScreen sections={[
-    { title: 'songs', accent: true, alignEnd: true, tiles: songTiles, placeholders: songs.loading && !songs.items.length ? 4 : 0 },
-    { title: 'new music', tiles: newTiles, placeholders: newEmpty || fresh.length ? 0 : 4, hint: fresh.length ? undefined : newEmpty },
+    { title: 'liked songs', accent: true, tiles: songTiles, placeholders: songs.loading && !songs.items.length ? 4 : 0 },
     { title: 'from spotify', tiles: spotifyTiles, hint: spotify && !spotify.length ? 'play Release Radar or Discover Weekly in Spotify, and it shows up here' : undefined },
+    { title: 'new muzic', tiles: newTiles, placeholders: newEmpty || fresh.length ? 0 : 4, hint: fresh.length ? undefined : newEmpty },
     { title: 'playlists', tiles: playlistTiles, placeholders: playlists.loading ? 4 : 0, empty: 'you have no playlists yet' },
     { title: 'history', tiles: historyTiles, placeholders: history.loading && !entries.length ? 4 : 0, empty: 'nothing played yet' },
   ]} />;

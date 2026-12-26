@@ -20,7 +20,7 @@ export function HomePage({ ctx }: { ctx: Ctx }) {
   const uris = entries.map(entry => entry.song.uri);
 
   const songTiles: HomeTile[] = [
-    { key: 'songs', label: 'songs', icon: <HeartIcon filled />, big: true, onClick: () => ctx.open({ kind: 'music', pivot: PIVOT.songs }) },
+    { key: 'songs', label: 'liked songs', icon: <HeartIcon filled />, big: true, onClick: () => ctx.open({ kind: 'music', pivot: PIVOT.songs }) },
     ...covers.map(({ song, i }) => ({
       key: song.id, label: `${song.title} · ${artistNames(song)}`, art: song.album.artwork,
       onClick: () => ctx.run(() => ctx.engine.playSongs(songs.items.map(item => item.uri), i)),
@@ -28,7 +28,7 @@ export function HomePage({ ctx }: { ctx: Ctx }) {
   ];
   const fresh = music ? homeReleases(music) : [];
   const newTiles: HomeTile[] = [
-    { key: 'new', label: 'new music', icon: <NoteIcon />, big: true, onClick: () => ctx.open({ kind: 'new-music' }) },
+    { key: 'new', label: 'new muzic', icon: <NoteIcon />, big: true, onClick: () => ctx.open({ kind: 'new-music' }) },
     ...fresh.map(release => ({
       key: release.album.id, label: `${release.album.name} · ${artistNames(release.album)}`, art: release.album.artwork, onClick: openRelease(ctx, release),
     })),
@@ -58,9 +58,9 @@ export function HomePage({ ctx }: { ctx: Ctx }) {
     { label: 'settings', go: () => ctx.open({ kind: 'settings' }) },
   ];
   return <HomeScreen menu={menu.map(m => ({ label: m.label, onClick: m.go }))} sections={[
-    { title: 'songs', accent: true, tiles: songTiles, placeholders: songs.loading && !songs.items.length ? 4 : 0 },
-    { title: 'new music', tiles: newTiles, placeholders: newEmpty || fresh.length ? 0 : 4, hint: fresh.length ? undefined : newEmpty },
+    { title: 'liked songs', accent: true, tiles: songTiles, placeholders: songs.loading && !songs.items.length ? 4 : 0 },
     { title: 'from spotify', tiles: spotifyTiles, hint: spotify && !spotify.length ? 'play Release Radar or Discover Weekly in Spotify, and it shows up here' : undefined },
+    { title: 'new muzic', tiles: newTiles, placeholders: newEmpty || fresh.length ? 0 : 4, hint: fresh.length ? undefined : newEmpty },
     { title: 'history', tiles: historyTiles, placeholders: loadingHistory ? 6 : 0, empty: loadingHistory ? undefined : 'nothing played yet' },
     { title: 'playlists', tiles: playlistTiles, placeholders: playlists.loading ? 6 : 0, empty: playlists.loading ? undefined : 'you have no playlists yet' },
   ]} />;

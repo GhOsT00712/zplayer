@@ -35,12 +35,32 @@ describe('up next', () => {
       },
       engine: {
         playContext: async (...args: unknown[]) => { started.push(['context', ...args]); if (refuse) throw refuse; },
+        clearNext: async () => { started.push(['clear']); if (refuse) throw refuse; spotify = { song: spotify.song, next: '' }; },
         playSongs: async (uris: string[], index: number) => { started.push(['songs', uris.slice(index).join(' ')]); },
       } as unknown as PlaybackEngine,
       playlist: (id) => name(id),
     });
   });
   afterEach(() => vi.useRealTimers());
+
+  it('clears the list, and shows what Spotify still has after that', async () => {
+    upNext.watch(at('a'));
+    await later(0);
+    await upNext.clear();
+    expect(started).toEqual([['clear']]);
+    expect(upNext.getState()).toEqual({ status: 'ready', songs: [] });
+    spotify.next = 'q';
+    await later(1500);
+    expect(list()).toBe('q');
+  });
+
+  it('keeps the list when it cannot be cleared', async () => {
+    upNext.watch(at('a'));
+    await later(0);
+    refuse = { status: 500, message: 'down' };
+    await expect(upNext.clear()).rejects.toBe(refuse);
+    expect(list()).toBe('bcd');
+  });
 
   it('lists the next songs and names the playlist as soon as it opens', async () => {
     expect(upNext.getState()).toMatchObject({ status: 'loading', songs: [] });

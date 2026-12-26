@@ -127,6 +127,10 @@ export function App({ engine, environment }: { engine: SdkEngine & PlaybackEngin
   ].filter((url): url is string => !!url))], [songs.items, playlists.data]);
 
   const open = useCallback((route: RouteName) => setStack(s => [...s, { key: nextKey.current++, route }]), []);
+  const goHome = () => {
+    setStack(HOME);
+    document.querySelectorAll('.home, .home-panorama').forEach(el => el.scrollTo({ left: 0, top: 0, behavior: 'smooth' }));
+  };
   const back = useCallback(() => setStack(s => s.length > 1 ? s.slice(0, -1) : s), []);
   const upNext = useUpNextPanel({ enabled: nowOpen && !!song, action, openPlaylist: playlist => {
     setNowOpen(false);
@@ -248,7 +252,7 @@ export function App({ engine, environment }: { engine: SdkEngine & PlaybackEngin
   const topRoute = stack[stack.length - 1]!.route;
   const currentLabel = sectionOf(topRoute);
   const header = <TopMenu current={sections.findIndex(s => s.label === currentLabel)} stack={topRoute.kind === 'home'}
-    onBack={stack.length > 1 ? back : undefined}
+    onBack={stack.length > 1 ? back : undefined} onHome={goHome}
     menu={sections.map(s => ({ label: s.label, onClick: () => {
       const route = s.route ?? { kind: 'music', pivot: PIVOT.songs } as RouteName;
       if (!s.route && track) return setNowOpen(true);
@@ -280,7 +284,7 @@ export function App({ engine, environment }: { engine: SdkEngine & PlaybackEngin
       {stack.map((entry, i) => {
         const top = i === stack.length - 1;
         const ctx: Ctx = {
-          engine, prefs, open, back, onPivot, onEdge: swipeTo, menuHasPivots: true, pasteLinks: true, inputEnabled: top && !nowOpen && !fullOpen, action, busy, sync,
+          engine, prefs, open, back, onPivot, onEdge: swipeTo, menuHasPivots: true, inputEnabled: top && !nowOpen && !fullOpen, action, busy, sync,
           playingId: song?.id,
         };
         return <Route key={entry.key} visible={top}>{page(entry.route, ctx)}</Route>;

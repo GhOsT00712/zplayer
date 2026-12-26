@@ -1,6 +1,6 @@
 import type { Song } from '../model';
 import type { Transport } from '../transport';
-import { addComingUp } from '../spotify/player';
+import { learnSongs, type Glimpse, type KnownSongs } from '../spotify/player';
 import { fetchPlaylist } from '../spotify/playlists';
 import { STORES, done, finished, getMeta } from '../store/db';
 
@@ -9,7 +9,7 @@ import { STORES, done, finished, getMeta } from '../store/db';
  * soon as Spotify says it has changed, when it is taken off the list, and with the library at sign-out.
  */
 
-interface Kept { id: string; version: string; songs: Song[] }
+interface Kept extends KnownSongs { id: string; version: string }
 const KEY = 'playlistSongs';
 /** Playlists remembered; the one played longest ago goes first. */
 const KEPT = 30;
@@ -35,12 +35,13 @@ export async function checkVersion(db: IDBDatabase, transport: Transport, id: st
   return snapshotId;
 }
 
-/** Adds what is coming up to what is known of this version. Gives every song known. */
-export async function keepSongs(db: IDBDatabase, id: string, version: string, found: Song[]): Promise<Song[]> {
+/** Adds a look to what is known of this version. Gives every song known, in the playlist's order. */
+export async function keepSongs(db: IDBDatabase, id: string, version: string, seen: Glimpse): Promise<Song[]> {
   let songs: Song[] = [];
   await update(db, (rows) => {
-    songs = addComingUp(rows.find((row) => row.id === id && row.version === version)?.songs ?? [], found);
-    return [{ id, version, songs }, ...rows.filter((row) => row.id !== id)].slice(0, KEPT);
+    const known = learnSongs(rows.find((row) => row.id === id && row.version === version) ?? { songs: [] }, seen);
+    songs = known.songs;
+    return [{ id, version, ...known }, ...rows.filter((row) => row.id !== id)].slice(0, KEPT);
   });
   return songs;
 }

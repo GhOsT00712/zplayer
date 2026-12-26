@@ -19,8 +19,8 @@ export interface Ctx {
   onEdge?: (delta: 1 | -1) => void;
   /** The top menu lists every music pivot, history included, so the music pages don't repeat them. */
   menuHasPivots?: boolean;
-  /** Links can be pasted here (not on a TV). */
-  pasteLinks?: boolean;
+  /** How to add a playlist by its link, where that is not just pasting. */
+  linkHelp?: string;
   /** False while another layer (now playing) covers the page. */
   inputEnabled: boolean;
   action: Action;

@@ -5,18 +5,10 @@ import type { UpNextPanel } from '@zplayer/theme';
 import { artOf, artistNames } from './format';
 import type { Action } from './routes';
 
-const KEY = 'zplayer-up-next';
 /** Below this the list doesn't fit beside the song. */
 const WIDE = '(min-width: 1101px)';
 
-function saved() {
-  try { return localStorage.getItem(KEY) === 'open'; } catch { return false; }
-}
-
-/**
- * Up next for now playing. Beside the song it stays as the user left it, also after a restart; over the song it
- * starts hidden every time now playing opens.
- */
+/** Up next for now playing. It starts hidden every time now playing opens. */
 export function useUpNextPanel({ enabled, wide, action, openPlaylist }: {
   /** Now playing is showing. */
   enabled: boolean;
@@ -34,21 +26,16 @@ export function useUpNextPanel({ enabled, wide, action, openPlaylist }: {
     return () => query.removeEventListener('change', read);
   }, []);
   const beside = wide || fits;
-  const [shown, setShown] = useState(saved);
-  const [over, setOver] = useState(false);
-  useEffect(() => { setOver(false); }, [enabled, beside]);
+  const [open, setOpen] = useState(false);
+  useEffect(() => { setOpen(false); }, [enabled, beside]);
   const { source } = next;
   return {
     layout: beside ? 'beside' : 'over',
-    open: beside ? shown : over,
-    onToggle: () => {
-      if (!beside) return setOver(!over);
-      setShown(!shown);
-      try { localStorage.setItem(KEY, shown ? 'hidden' : 'open'); } catch { /* storage unavailable */ }
-    },
+    open,
+    onToggle: () => setOpen(!open),
     close: () => {
-      if (beside || !over) return false;
-      setOver(false);
+      if (beside || !open) return false;
+      setOpen(false);
       return true;
     },
     status: next.status,
@@ -57,6 +44,7 @@ export function useUpNextPanel({ enabled, wide, action, openPlaylist }: {
     onFrom: source && (() => openPlaylist(source)),
     onPick: index => { const song = next.songs[index]; if (song) action(() => next.play(song)); },
     onRetry: next.retry,
+    onClear: () => action(next.clear),
     resting: next.retryAfter !== undefined,
   };
 }

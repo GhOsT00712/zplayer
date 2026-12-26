@@ -8,6 +8,7 @@ import { fetchArtistReleases, fetchSongArtist } from '../spotify/artists';
 import { addPlaylist, refreshSpotifyPlaylists, removePlaylist, spotifyPlaylists } from './spotifyPlaylists';
 import { checkVersion, forgetSongs, keepSongs, keptSongs } from './playlistSongs';
 import { createPlayingReader } from '../playback/playingReader';
+import type { Glimpse } from '../spotify/player';
 import { fetchPlaylist, fetchPlaylistSongs } from '../spotify/playlists';
 import { searchAll } from '../spotify/search';
 import { likedIds } from '../store/songs';
@@ -78,7 +79,7 @@ export async function createLibrary({ transport, db }: LibraryOptions) {
     keptSongs: (id: string) => keptSongs(database, id),
     /** The playlist's version now. Forgets the songs remembered of an older one. */
     checkPlaylistVersion: (id: string) => guard.job(transport, (mine) => checkVersion(database, mine, id)),
-    keepSongs: (id: string, version: string, songs: Song[]) => guard.job(transport, () => keepSongs(database, id, version, songs)),
+    keepSongs: (id: string, version: string, seen: Glimpse) => guard.job(transport, () => keepSongs(database, id, version, seen)),
     /** What plays now and what is next, from Spotify. */
     playing: createPlayingReader(transport),
     /** A playlist by id, for its name: from what is saved, else asked for once. Undefined when Spotify doesn't give it. */

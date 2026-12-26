@@ -33,6 +33,6 @@ function LastWeek({ ctx }: { ctx: Ctx }) {
 
 /** Last week's songs and albums by the user's artists and in their genres, and Spotify's new-release playlists. */
 export function NewMusicHub({ ctx }: { ctx: Ctx }) {
-  return <Hub title="new music" items={[{ id: 'new', label: 'new music', render: () => <LastWeek ctx={ctx} /> }]}
+  return <Hub title="new muzic" items={[{ id: 'new', label: 'new muzic', render: () => <LastWeek ctx={ctx} /> }]}
     inputEnabled={ctx.inputEnabled} onBack={ctx.back} />;
 }

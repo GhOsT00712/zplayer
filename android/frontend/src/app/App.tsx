@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { canFindArtist, createArtistLookup, fetchAccount, messageOf, type PlaybackEngine, type Song } from '@zplayer/library';
 import { useAccount, useLibraryContext, useLibrarySync, useLiked, usePlayback, usePlaylists, useSongs, useUpNext } from '@zplayer/library/react';
-import { MiniPlayer, PageBackground, Route, Shell, accents, spacePressesButton, type DataState, type PlayerControls, type TrackInfo } from '@zplayer/theme';
+import { HomeStrip, MiniPlayer, PageBackground, Route, Shell, accents, spacePressesButton, type DataState, type PlayerControls, type TrackInfo } from '@zplayer/theme';
 import { LockScreen } from '../phone/LockScreen';
 import { PhoneNowPlaying } from '../phone/PhoneNowPlaying';
 import { EdgeBack, SystemBars } from '../phone/SystemBars';
@@ -367,11 +367,12 @@ export function App({ runtime }: { runtime: Runtime }) {
         };
         return <Route key={entry.key} visible={top}>{page(entry.route, ctx)}</Route>;
       })}
+      {stack.length > 1 && <HomeStrip className="is-alone" onHome={() => setStack(HOME)} />}
     </Shell>
     </PageBackground.Provider>
     {nowOpen && track && <PhoneNowPlaying track={track} controls={controls} queueOpen={queueOpen} onQueue={setQueueOpen}
       upNext={{
-        status: upNext.status, resting: upNext.retryAfter !== undefined, onRetry: upNext.retry, from: upNext.source?.title,
+        status: upNext.status, resting: upNext.retryAfter !== undefined, onRetry: upNext.retry, onClear: () => run(upNext.clear), from: upNext.source?.title,
         items: upNext.songs.map(item => ({ id: item.id, title: item.title, artist: artistNames(item), art: artOf(item.album.artwork) })),
         onPick: index => { const picked = upNext.songs[index]; if (picked) run(() => upNext.play(picked)); },
         onFrom: () => {

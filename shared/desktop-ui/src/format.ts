@@ -44,9 +44,9 @@ export const albumMeta = (album: AlbumSummary, withArtist = true) =>
 export function newMusicEmpty(music: NewMusic | undefined, syncError?: string): string | undefined {
   switch (music?.status) {
     case 'ready': return 'nothing new from your artists and genres last week';
-    case 'no-artists': return 'like songs in Spotify, and new music by their artists shows up here';
-    case 'limited': return 'Spotify asked us to slow down. new music is checked again later';
-    case 'failed': return "couldn't check for new music. we'll try again later";
-    default: return music && syncError ? "couldn't check for new music. we'll try again later" : undefined;
+    case 'no-artists': return 'like songs in Spotify, and new muzic by their artists shows up here';
+    case 'limited': return 'Spotify asked us to slow down. new muzic is checked again later';
+    case 'failed': return "couldn't check for new muzic. we'll try again later";
+    default: return music && syncError ? "couldn't check for new muzic. we'll try again later" : undefined;
   }
 }

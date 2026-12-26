@@ -11,6 +11,8 @@ export interface UpNextListProps {
   onFrom?: () => void;
   onPick: (index: number) => void;
   onRetry: () => void;
+  /** Take every song off the list. */
+  onClear: () => void;
   /** Spotify asked for a pause: the list comes back by itself, so there is nothing to press. */
   resting?: boolean;
 }
@@ -23,6 +25,21 @@ export function UpNextFrom({ from, onFrom }: Pick<UpNextListProps, 'from' | 'onF
   return from ? <button type="button" className="next-from" onClick={onFrom} aria-label={`from ${from}, open playlist`}>
     <span className="truncate">from <b>{from}</b></span>
   </button> : null;
+}
+
+/** The song playing, then the heading of the ones after it with its clear button. */
+export function UpNextPlaying({ track, items, onClear }: Pick<UpNextListProps, 'items' | 'onClear'> & { track: { title: string; artist: string; art: string } }) {
+  return <>
+    <p className="t-meta pane-label">playing</p>
+    <div className="next-row is-active">
+      <img src={track.art} alt="" />
+      <span className="next-copy"><span className="next-title truncate">{track.title}</span><span className="t-meta truncate">{track.artist}</span></span>
+    </div>
+    <div className="next-head">
+      <p className="t-meta pane-label">next</p>
+      {items.length > 0 && <button type="button" className="text-link next-clear" aria-label="clear up next" onClick={onClear}>clear</button>}
+    </div>
+  </>;
 }
 
 /** The next songs, or why there are none. */

@@ -7,7 +7,7 @@ const NEXT = 20;
 
 export interface PlayingReader {
   /** What the playing song comes from: the URI of a playlist, album or artist. The song tells which one it is about. */
-  source(): Promise<{ uri?: string; song?: Song }>;
+  source(): Promise<{ uri?: string; song?: Song; shuffled?: boolean; positionMs?: number }>;
   /** The playing song and the ones after it, once each and without the playing one. Spotify repeats short lists. */
   queue(): Promise<{ song?: Song; next: Song[] }>;
 }
@@ -22,8 +22,11 @@ function shared<T>(ask: () => Promise<T>): () => Promise<T> {
 export function createPlayingReader(transport: Transport): PlayingReader {
   return {
     source: shared(async () => {
-      const now = await transport.call<{ context?: { uri?: string } | null; item?: RawTrack | null } | null>('/me/player');
-      return { uri: now?.context?.uri, song: isSong(now?.item) ? mapSong(now.item) : undefined };
+      const now = await transport.call<{ context?: { uri?: string } | null; item?: RawTrack | null; shuffle_state?: boolean; smart_shuffle?: boolean; progress_ms?: number | null } | null>('/me/player');
+      return {
+        uri: now?.context?.uri, song: isSong(now?.item) ? mapSong(now.item) : undefined,
+        shuffled: !!(now?.shuffle_state || now?.smart_shuffle), positionMs: now?.progress_ms ?? undefined,
+      };
     }),
     queue: shared(async () => {
       const now = await transport.call<{ currently_playing?: RawTrack | null; queue?: (RawTrack | null)[] } | null>('/me/player/queue');

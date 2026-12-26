@@ -6,6 +6,7 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.content.pm.Signature
+import android.media.AudioManager
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
@@ -52,6 +53,11 @@ class SpotifyRemote(private val activity: Activity, private val webView: WebView
   private var askedToAuthorize = false
   private var released = false
   private var isPlaying = false
+  private val audio = activity.getSystemService(Context.AUDIO_SERVICE) as AudioManager
+  private val handler = Handler(Looper.getMainLooper())
+  private val unmute = Runnable { setMuted(false) }
+  /** This muted the music, as opposed to the phone being muted already. */
+  private var muted = false
 
   @JavascriptInterface fun installed(): Boolean = SpotifyAppRemote.isSpotifyInstalled(activity)
 
@@ -165,6 +171,7 @@ class SpotifyRemote(private val activity: Activity, private val webView: WebView
   fun release(pausePlayback: Boolean, onReleased: () -> Unit) {
     if (released) return
     released = true
+    setMuted(false)
     val connected = remote
     if (connected == null || !pausePlayback || !isPlaying || !connected.isConnected) {
       disconnect()
@@ -173,7 +180,6 @@ class SpotifyRemote(private val activity: Activity, private val webView: WebView
     }
     stateSubscription?.cancel()
     stateSubscription = null
-    val handler = Handler(Looper.getMainLooper())
     val cleanup = Runnable {
       if (remote === connected) {
         disconnect()
@@ -246,6 +252,19 @@ class SpotifyRemote(private val activity: Activity, private val webView: WebView
     }
   }
   @JavascriptInterface fun pause() = call("pause") { it.playerApi.pause() }
+  /** Silence while ZPLAYER skips past queued songs. It ends by itself if the page never says so. */
+  @JavascriptInterface fun mute(on: Boolean) { activity.runOnUiThread { if (!released) setMuted(on) } }
+
+  private fun setMuted(on: Boolean) {
+    handler.removeCallbacks(unmute)
+    if (on) handler.postDelayed(unmute, MUTE_MS)
+    if (on == muted || (on && audio.isStreamMute(AudioManager.STREAM_MUSIC))) return
+    muted = on
+    try {
+      audio.adjustStreamVolume(AudioManager.STREAM_MUSIC, if (on) AudioManager.ADJUST_MUTE else AudioManager.ADJUST_UNMUTE, 0)
+    } catch (_: SecurityException) { if (on) muted = false }
+  }
+
   @JavascriptInterface fun resume() = call("resume") { it.playerApi.resume() }
   @JavascriptInterface fun next() = call("next") { it.playerApi.skipNext() }
   @JavascriptInterface fun previous() = call("previous") { it.playerApi.skipPrevious() }
@@ -317,5 +336,6 @@ class SpotifyRemote(private val activity: Activity, private val webView: WebView
     /** The same redirect URI as the Web API sign-in; it's in the Spotify dashboard. */
     const val REDIRECT = "io.zplayer.android://callback"
     const val AUTH_REQUEST = 4242
+    const val MUTE_MS = 8000L
   }
 }

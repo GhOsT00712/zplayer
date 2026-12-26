@@ -7,12 +7,19 @@ const primary = () => root().querySelector<HTMLElement>(
   '.mosaic-controls button:nth-child(2), .now-controls button:nth-child(3), ' +
   '.route:not([hidden]) input[type=search], .route:not([hidden]) [aria-selected=true], .route:not([hidden]) .qp-tile, ' +
   '.route:not([hidden]) .pivot-pane button:enabled, .route:not([hidden]) .page-actions button:enabled, .route:not([hidden]) .page-body button:enabled, .route:not([hidden]) .text-page-body button:enabled, .pair button:enabled'
-) ?? root().querySelector<HTMLElement>('button:enabled');
+) ?? root().querySelector<HTMLElement>('button:enabled:not(.home-strip)');
 
 function focus(el?: HTMLElement | null) {
   if (!el) return;
   el.focus({ preventScroll: true });
   el.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+}
+
+let left: HTMLElement | undefined;
+function toStrip(from: HTMLElement) {
+  if (from.matches('.home-strip') || root() !== document) return;
+  left = from;
+  focus(document.querySelector<HTMLElement>('.home-strip'));
 }
 
 // Prefer adjacent controls in the same row/column, including tiles spanning two cells.
@@ -25,6 +32,7 @@ function move(from: HTMLElement, key: string) {
     from.dispatchEvent(new Event('input', { bubbles: true }));
     return;
   }
+  if (from.matches('.home-strip') && key === 'ArrowRight' && left?.offsetWidth) return focus(left);
   if (from.matches('.mosaic .seek') && key === 'ArrowDown') {
     focus(document.querySelector<HTMLElement>('.mosaic-controls button:nth-child(2)'));
     return;
@@ -34,8 +42,9 @@ function move(from: HTMLElement, key: string) {
     if (horizontal) {
       // Right past the end of a row is the short way to the player bar, however long the list is.
       const player = document.querySelector<HTMLElement>('.mini-controls button:nth-child(2)');
-      if (sign < 0) { if (!from.matches('.row')) focus(row.querySelector<HTMLElement>('.row')); }
-      else focus((from.matches('.row') ? row.querySelector<HTMLElement>('.row-heart') : null) ?? player);
+      if (sign < 0) return from.matches('.row') ? toStrip(from) : focus(row.querySelector<HTMLElement>('.row'));
+
+      focus((from.matches('.row') ? row.querySelector<HTMLElement>('.row-heart') : null) ?? player);
       return;
     }
     const adjacent = sign > 0 ? row.nextElementSibling : row.previousElementSibling;
@@ -47,11 +56,13 @@ function move(from: HTMLElement, key: string) {
   const next = (pane && nearest(from, pane, horizontal, sign)) ?? nearest(from, root(), horizontal, sign);
   // Left of up next there is often nothing level with the row: go to the play button.
   if (!next && key === 'ArrowLeft' && from.closest('.now-next')) return focus(primary());
+  // Past the left edge of any page is the strip that goes home, and Right goes back to where the remote was.
+  if (!next && key === 'ArrowLeft') return toStrip(from);
   // Coming to the pivot headers from above or below means the one that is showing, not the nearest.
   focus(!horizontal && next?.matches('.pivot-header') ? next.parentElement!.querySelector<HTMLElement>('[aria-selected=true]') : next);
 }
 
-const panes = '.pivot-pane, .page-scroll, .text-page-scroll, .now-next';
+const panes = '.pivot-pane, .page-scroll, .text-page-scroll, .now-next-scroll';
 
 /**
  * Pressing retry, or the end of a rate limit, removes the button the remote is on. The focus then waits where
@@ -62,7 +73,7 @@ function keepPlace() {
   let above: HTMLElement | null = null;
   const settle = () => {
     if (!place?.offsetWidth) return false;
-    const target = above?.isConnected ? above : place.querySelector<HTMLElement>('.next-row') ?? place.querySelector<HTMLElement>('button:enabled');
+    const target = above?.isConnected ? above : place.querySelector<HTMLElement>('button.next-row') ?? place.querySelector<HTMLElement>('button:enabled');
     if (target) focus(target);
     else {
       place.tabIndex = -1;

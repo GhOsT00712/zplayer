@@ -12,7 +12,7 @@ import type { MockApi, ReviewState, Screen } from '../mock/bridge';
 
 const goTo: [Screen, string][] = [
   ['home', 'home'], ['music', 'music › songs'], ['music-history', 'music › history'], ['music-albums', 'music › albums'],
-  ['music-artists', 'music › artists'], ['music-playlists', 'music › playlists'], ['search', 'search'], ['new-music', 'new music'], ['spotify', 'from spotify'], ['artist', 'artist'], ['album', 'album'], ['playlist', 'playlist'],
+  ['music-artists', 'music › artists'], ['music-playlists', 'music › playlists'], ['search', 'search'], ['new-music', 'new muzic'], ['spotify', 'from spotify'], ['artist', 'artist'], ['album', 'album'], ['playlist', 'playlist'],
   ['playlist-not-yours', 'playlist, not yours'], ['now', 'now playing'], ['up-next', 'up next'], ['lock', 'lock screen'],
   ['devices', 'devices'], ['settings', 'settings'], ['diagnostics', 'diagnostics'], ['signed-out', 'signed out'],
   ['no-spotify-app', 'no spotify app'],

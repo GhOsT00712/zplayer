@@ -10,7 +10,7 @@ const never = () => () => {};
  * The next songs and the playlist they come from. Asks Spotify only while `enabled`; when that is longer than the
  * list is on screen, `showing` says when it is, so that it is read afresh then.
  */
-export function useUpNext(enabled: boolean, showing = enabled): UpNextState & { retry: () => void; play: (song: Song) => Promise<void> } {
+export function useUpNext(enabled: boolean, showing = enabled): UpNextState & { retry: () => void; clear: () => Promise<void>; play: (song: Song) => Promise<void> } {
   const { library, engine } = useLibraryContext();
   const upNext = useMemo(() => library && createUpNext({ reader: library.playing, engine, playlist: library.playlistNamed }), [library, engine]);
   const state = useSyncExternalStore(upNext?.subscribe ?? never, upNext?.getState ?? (() => waiting));
@@ -25,5 +25,5 @@ export function useUpNext(enabled: boolean, showing = enabled): UpNextState & { 
     return () => { stop(); upNext.watch(undefined); };
   }, [upNext, engine, enabled]);
   useEffect(() => { if (showing) upNext?.reopen(); }, [upNext, showing]);
-  return { ...state, retry: () => upNext?.retry(), play: async (song) => upNext?.play(song) };
+  return { ...state, retry: () => upNext?.retry(), clear: async () => upNext?.clear(), play: async (song) => upNext?.play(song) };
 }

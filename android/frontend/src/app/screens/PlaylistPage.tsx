@@ -13,7 +13,7 @@ export function PlaylistPage({ ctx, playlist }: { ctx: Ctx; playlist: PlaylistSu
     [library, playlist.id], undefined, !!library);
   const refused = !list.items.length && playlistRefused(list.error, playlist);
   const comingUp = useComingUp(refused ? playlist.id : undefined, ctx.playingId);
-  const play = () => ctx.run(async () => { await ctx.engine.playContext(playlist.uri); if (refused) comingUp.look(); });
+  const play = () => ctx.run(async () => { await ctx.engine.playContext(playlist.uri); if (refused) comingUp.look(true); });
   return <DetailPage onBack={ctx.back} background={playlist.artwork} art={artOf(playlist.artwork)}
     kicker={playlist.owner ? `playlist · by ${playlist.owner}` : 'playlist'} title={t(playlist.title)}
     meta={playlist.total ? `${playlist.total} ${playlist.total === 1 ? 'song' : 'songs'}` : undefined}

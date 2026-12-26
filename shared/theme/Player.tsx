@@ -2,7 +2,7 @@ import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from
 import { BackButton, RoundButton } from './Controls';
 import { FullscreenIcon, HeartIcon, NextIcon, PauseIcon, PlayIcon, PreviousIcon, QueueIcon, RepeatIcon, ShuffleIcon, VolumeIcon } from './Icons';
 import { useLayer } from './layer';
-import { UpNextFrom, UpNextList, type UpNextPanel } from './UpNext';
+import { UpNextFrom, UpNextList, UpNextPlaying, type UpNextPanel } from './UpNext';
 import './player.css';
 
 export interface TrackInfo { title: string; artist: string; album: string; art: string; durationMs: number }
@@ -184,7 +184,8 @@ export function NowPlaying({ track, controls, background, upNext, poster, onClos
         className={`now-next is-${upNext.layout}${nextOpen ? ' is-open' : ''}`} data-no-swipe>
         <h2 className="now-next-title">up next</h2>
         <UpNextFrom {...upNext} />
-        <UpNextList {...upNext} />
+        <UpNextPlaying {...upNext} track={track} />
+        <div className="now-next-scroll"><UpNextList {...upNext} /></div>
       </aside>}
     </div>
   </div>;
